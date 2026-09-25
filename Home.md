@@ -24,6 +24,10 @@ The Wiki does not replace `/docs`.
 
 It connects the pieces. When a Wiki explanation and the frozen canonical documentation ever differ, **`/docs` wins**, and source code remains the implementation ground truth.
 
+**[Repository README](https://github.com/tks18/personal-finance-etl#readme)** → project showcase  
+**[Canonical `/docs`](https://github.com/tks18/personal-finance-etl/blob/master/docs/README.md)** → technical specification  
+**Wiki** → you are here, the guided exploration layer
+
 ---
 
 ## What is Personal Finance ETL?
