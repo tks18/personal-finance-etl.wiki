@@ -161,13 +161,13 @@ A representative Gold contract looks like:
 
 ```python
 DataContract(
-    "df_f_investment_analytics_isin",
-    "gold",
-    "gold.Investment_By_ISIN",
-    "Investments",
-    "Date-ISIN",
-    "InvestmentQuantEngine",
-    200,
+    contract_id="df_f_investment_analytics_isin",
+    layer="gold",
+    physical_table="gold.Investment_By_ISIN",
+    domain="Investments",
+    grain="Date-ISIN",
+    producer="InvestmentQuantEngine",
+    publication_order=200,
 )
 ```
 
@@ -236,7 +236,7 @@ This avoids maintaining a separate incremental-repair algorithm for every downst
 
 ## Why this is affordable
 
-On the current production environment:
+On the current production environment, **as of 24 September 2026**:
 
 ```text
 1,608 source artifacts
@@ -449,4 +449,4 @@ That is the warehouse/BI boundary.
 
 ### Continue the tour
 
-**← [[09 - FIRE and Monte Carlo]] · Next → [[11 - Reliability and Recovery]]**
+**← [[FIRE & Monte Carlo|09-FIRE-and-Monte-Carlo]] · Next → [[Reliability & Recovery|11-Reliability-and-Recovery]]**

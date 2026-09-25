@@ -314,4 +314,4 @@ Everything else exists in service of that.
 
 ### Continue the tour
 
-**← [[Home]] · Next → [[02 - Architecture Tour]]**
+**← [[Home]] · Next → [[Architecture Tour|02-Architecture-Tour]]**

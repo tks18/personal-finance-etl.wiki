@@ -484,4 +484,4 @@ The architecture supports recovery and traceability without pretending to have r
 
 ### Continue the tour
 
-**← [[02 - Architecture Tour]] · Next → [[04 - Inside the Control Plane]]**
+**← [[Architecture Tour|02-Architecture-Tour]] · Next → [[Inside the Control Plane|04-Inside-the-Control-Plane]]**

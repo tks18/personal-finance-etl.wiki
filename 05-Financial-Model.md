@@ -455,4 +455,4 @@ That is the foundation for the next chapters.
 
 ### Continue the tour
 
-**← [[04 - Inside the Control Plane]] · Next → [[06 - Investment Engine]]**
+**← [[Inside the Control Plane|04-Inside-the-Control-Plane]] · Next → [[Investment Engine|06-Investment-Engine]]**

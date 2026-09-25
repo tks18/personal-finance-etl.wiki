@@ -22,7 +22,7 @@ guided exploration
 
 The Wiki does not replace `/docs`.
 
-It connects the pieces.
+It connects the pieces. When a Wiki explanation and the frozen canonical documentation ever differ, **`/docs` wins**, and source code remains the implementation ground truth.
 
 ---
 
@@ -100,7 +100,7 @@ The architecture grew around a real workload.
 
 Start here:
 
-**[[02 - Architecture Tour]] → [[03 - Follow the Data]] → [[04 - Inside the Control Plane]] → [[10 - Warehouse and Power BI]]**
+**[[Architecture Tour|02-Architecture-Tour]] → [[Follow the Data|03-Follow-the-Data]] → [[Inside the Control Plane|04-Inside-the-Control-Plane]] → [[Warehouse & Power BI|10-Warehouse-and-Power-BI]]**
 
 You will see how the project handles source identity, hashing, Raw/Bronze synchronization, canonical transformation, analytical contracts, and serving.
 
@@ -110,7 +110,7 @@ You will see how the project handles source identity, hashing, Raw/Bronze synchr
 
 Follow:
 
-**[[05 - Financial Model]] → [[06 - Investment Engine]] → [[07 - Tax-Lot Accounting]] → [[08 - Cash Flow and Wealth]]**
+**[[Financial Model|05-Financial-Model]] → [[Investment Engine|06-Investment-Engine]] → [[Tax-Lot Accounting|07-Tax-Lot-Accounting]] → [[Cash Flow & Wealth|08-Cash-Flow-and-Wealth]]**
 
 The focus is financial meaning:
 
@@ -129,7 +129,7 @@ activity
 
 Follow:
 
-**[[06 - Investment Engine]] → [[07 - Tax-Lot Accounting]] → [[09 - FIRE and Monte Carlo]]**
+**[[Investment Engine|06-Investment-Engine]] → [[Tax-Lot Accounting|07-Tax-Lot-Accounting]] → [[FIRE & Monte Carlo|09-FIRE-and-Monte-Carlo]]**
 
 That route covers:
 
@@ -151,7 +151,7 @@ Monte Carlo
 
 Follow:
 
-**[[02 - Architecture Tour]] → [[04 - Inside the Control Plane]] → [[11 - Reliability and Recovery]] → [[12 - Extending the Platform]] → [[13 - Engineering Decisions]]**
+**[[Architecture Tour|02-Architecture-Tour]] → [[Inside the Control Plane|04-Inside-the-Control-Plane]] → [[Reliability & Recovery|11-Reliability-and-Recovery]] → [[Extending the Platform|12-Extending-the-Platform]] → [[Engineering Decisions|13-Engineering-Decisions]]**
 
 The interesting boundaries include:
 
@@ -172,7 +172,7 @@ configuration vs strategies
 
 Follow:
 
-**[[05 - Financial Model]] → [[10 - Warehouse and Power BI]] → [[03 - Follow the Data]]**
+**[[Financial Model|05-Financial-Model]] → [[Warehouse & Power BI|10-Warehouse-and-Power-BI]] → [[Follow the Data|03-Follow-the-Data]]**
 
 The core themes are:
 
@@ -289,7 +289,7 @@ NumPy / Numba
 
 ## Start the tour
 
-**Next → [[01 - Why This Exists]]**
+**Next → [[Why This Exists|01-Why-This-Exists]]**
 
 ### Canonical documentation
 

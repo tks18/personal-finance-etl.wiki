@@ -565,4 +565,4 @@ That is why FIRE comes last.
 
 ### Continue the tour
 
-**← [[08 - Cash Flow and Wealth]] · Next → [[10 - Warehouse and Power BI]]**
+**← [[Cash Flow & Wealth|08-Cash-Flow-and-Wealth]] · Next → [[Warehouse & Power BI|10-Warehouse-and-Power-BI]]**

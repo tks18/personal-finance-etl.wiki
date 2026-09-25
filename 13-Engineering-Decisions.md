@@ -534,4 +534,4 @@ The engineering choices are subordinate to that.
 
 ### Continue the tour
 
-**← [[12 - Extending the Platform]] · Next → [[14 - Project Journey and Roadmap]]**
+**← [[Extending the Platform|12-Extending-the-Platform]] · Next → [[Project Journey & Roadmap|14-Project-Journey-and-Roadmap]]**

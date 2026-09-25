@@ -421,4 +421,4 @@ Everything else is implementation detail.
 
 ### Continue the tour
 
-**← [[01 - Why This Exists]] · Next → [[03 - Follow the Data]]**
+**← [[Why This Exists|01-Why-This-Exists]] · Next → [[Follow the Data|03-Follow-the-Data]]**

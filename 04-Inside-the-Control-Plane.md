@@ -423,6 +423,8 @@ DuckDB
 
 ## Why this matters with 1,608+ artifacts
 
+That scale refers to the production snapshot **as of 24 September 2026**.
+
 Without durable operational memory, every run would have to rediscover more than file paths.
 
 It would need to infer:
@@ -500,4 +502,4 @@ Once that boundary became explicit, the rest of the architecture became easier t
 
 ### Continue the tour
 
-**← [[03 - Follow the Data]] · Next → [[05 - Financial Model]]**
+**← [[Follow the Data|03-Follow-the-Data]] · Next → [[Financial Model|05-Financial-Model]]**

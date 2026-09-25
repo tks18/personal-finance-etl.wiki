@@ -433,4 +433,4 @@ That is a state-machine problem wearing a finance hat.
 
 ### Continue the tour
 
-**← [[06 - Investment Engine]] · Next → [[08 - Cash Flow and Wealth]]**
+**← [[Investment Engine|06-Investment-Engine]] · Next → [[Cash Flow & Wealth|08-Cash-Flow-and-Wealth]]**

@@ -437,4 +437,4 @@ That is a much more useful reliability model.
 
 ### Continue the tour
 
-**← [[10 - Warehouse and Power BI]] · Next → [[12 - Extending the Platform]]**
+**← [[Warehouse & Power BI|10-Warehouse-and-Power-BI]] · Next → [[Extending the Platform|12-Extending-the-Platform]]**

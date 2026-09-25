@@ -421,4 +421,4 @@ That is the standard the extension seams are designed around.
 
 ### Continue the tour
 
-**← [[11 - Reliability and Recovery]] · Next → [[13 - Engineering Decisions]]**
+**← [[Reliability & Recovery|11-Reliability-and-Recovery]] · Next → [[Engineering Decisions|13-Engineering-Decisions]]**

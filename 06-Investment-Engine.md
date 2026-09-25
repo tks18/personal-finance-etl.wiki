@@ -534,4 +534,4 @@ Those boundaries matter as much as the formulas.
 
 ### Continue the tour
 
-**← [[05 - Financial Model]] · Next → [[07 - Tax-Lot Accounting]]**
+**← [[Financial Model|05-Financial-Model]] · Next → [[Tax-Lot Accounting|07-Tax-Lot-Accounting]]**

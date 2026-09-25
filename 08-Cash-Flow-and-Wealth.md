@@ -428,4 +428,4 @@ That is a much stronger foundation than a dashboard that only summarizes its own
 
 ### Continue the tour
 
-**← [[07 - Tax-Lot Accounting]] · Next → [[09 - FIRE and Monte Carlo]]**
+**← [[Tax-Lot Accounting|07-Tax-Lot-Accounting]] · Next → [[FIRE & Monte Carlo|09-FIRE-and-Monte-Carlo]]**

@@ -498,4 +498,4 @@ From here, the canonical `/docs` tree is the place to go deeper.
 
 ### Navigation
 
-**← [[13 - Engineering Decisions]] · [[Home]]**
+**← [[Engineering Decisions|13-Engineering-Decisions]] · [[Home]]**
