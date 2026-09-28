@@ -203,6 +203,6 @@ The same financial logic that produces an answer can also help reveal when the a
 
 ### Continue the tour
 
-[[08 · FIRE & Planning →|08-FIRE-and-Planning]]
+[[08-FIRE-and-Planning|08 · FIRE & Planning →]]
 
-[[← 06 · Investment Engine|06-Investment-Engine]]
+[[06-Investment-Engine|← 06 · Investment Engine]]

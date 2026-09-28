@@ -262,6 +262,6 @@ That is the direction after v6.5.3.
 
 ### Navigation
 
-[[← 11 · Engineering Decisions|11-Engineering-Decisions]]
+[[11-Engineering-Decisions|← 11 · Engineering Decisions]]
 
-[[Back to Wiki Home|Home]]
+[[Home|Back to Wiki Home]]

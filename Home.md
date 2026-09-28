@@ -55,18 +55,18 @@ The interesting part is how those pieces work together to turn messy evidence in
 
 | Stop | Question |
 | --- | --- |
-| [[01 · Why This Exists|01-Why-This-Exists]] | What problem forced this project to exist? |
-| [[02 · Architecture Tour|02-Architecture-Tour]] | What are the major planes of the system? |
-| [[03 · Follow the Data|03-Follow-the-Data]] | What happens to one piece of evidence from discovery to decision support? |
-| [[04 · Operational Truth|04-Operational-Truth]] | Why does the application need memory outside the analytical warehouse? |
-| [[05 · Financial Model|05-Financial-Model]] | How does raw activity become financial meaning? |
-| [[06 · Investment Engine|06-Investment-Engine]] | How do lots, reconciliation, benchmarks and returns fit together? |
-| [[07 · Cash Flow & Wealth|07-Cash-Flow-and-Wealth]] | How does the household model reconstruct cash and wealth? |
-| [[08 · FIRE & Planning|08-FIRE-and-Planning]] | How does current financial state become planning state? |
-| [[09 · Warehouse & Power BI|09-Warehouse-and-Power-BI]] | Why do Bronze, Silver and Gold exist? |
-| [[10 · Reliability & Recovery|10-Reliability-and-Recovery]] | What happens when state drifts or execution fails? |
-| [[11 · Engineering Decisions|11-Engineering-Decisions]] | Which design choices define the project? |
-| [[12 · Project Journey & What's Next|12-Project-Journey-and-Whats-Next]] | How did the project get here, and what comes next? |
+| [[01-Why-This-Exists|01 · Why This Exists]] | What problem forced this project to exist? |
+| [[02-Architecture-Tour|02 · Architecture Tour]] | What are the major planes of the system? |
+| [[03-Follow-the-Data|03 · Follow the Data]] | What happens to one piece of evidence from discovery to decision support? |
+| [[04-Operational-Truth|04 · Operational Truth]] | Why does the application need memory outside the analytical warehouse? |
+| [[05-Financial-Model|05 · Financial Model]] | How does raw activity become financial meaning? |
+| [[06-Investment-Engine|06 · Investment Engine]] | How do lots, reconciliation, benchmarks and returns fit together? |
+| [[07-Cash-Flow-and-Wealth|07 · Cash Flow & Wealth]] | How does the household model reconstruct cash and wealth? |
+| [[08-FIRE-and-Planning|08 · FIRE & Planning]] | How does current financial state become planning state? |
+| [[09-Warehouse-and-Power-BI|09 · Warehouse & Power BI]] | Why do Bronze, Silver and Gold exist? |
+| [[10-Reliability-and-Recovery|10 · Reliability & Recovery]] | What happens when state drifts or execution fails? |
+| [[11-Engineering-Decisions|11 · Engineering Decisions]] | Which design choices define the project? |
+| [[12-Project-Journey-and-Whats-Next|12 · Project Journey & What's Next]] | How did the project get here, and what comes next? |
 
 ---
 
@@ -115,7 +115,7 @@ I would rather extract an abstraction from a system I use than design universali
 
 ## Start here
 
-[[Begin the guided tour →|01-Why-This-Exists]]
+[[01-Why-This-Exists|Begin the guided tour →]]
 
 ### Go deeper
 

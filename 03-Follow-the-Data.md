@@ -212,6 +212,6 @@ That sentence explains a surprising amount of the architecture.
 
 ### Continue the tour
 
-[[04 · Operational Truth →|04-Operational-Truth]]
+[[04-Operational-Truth|04 · Operational Truth →]]
 
-[[← 02 · Architecture Tour|02-Architecture-Tour]]
+[[02-Architecture-Tour|← 02 · Architecture Tour]]

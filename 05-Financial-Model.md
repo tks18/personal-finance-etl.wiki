@@ -211,6 +211,6 @@ The model exists to support the household and investment decisions the applicati
 
 ### Continue the tour
 
-[[06 · Investment Engine →|06-Investment-Engine]]
+[[06-Investment-Engine|06 · Investment Engine →]]
 
-[[← 04 · Operational Truth|04-Operational-Truth]]
+[[04-Operational-Truth|← 04 · Operational Truth]]

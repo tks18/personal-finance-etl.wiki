@@ -265,6 +265,6 @@ That keeps abstraction accountable to reality.
 
 ### Continue the tour
 
-[[12 · Project Journey & What's Next →|12-Project-Journey-and-Whats-Next]]
+[[12-Project-Journey-and-Whats-Next|12 · Project Journey & What's Next →]]
 
-[[← 10 · Reliability & Recovery|10-Reliability-and-Recovery]]
+[[10-Reliability-and-Recovery|← 10 · Reliability & Recovery]]

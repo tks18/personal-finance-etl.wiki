@@ -185,6 +185,6 @@ That is why the project treats persisted contracts with similar discipline to co
 
 ### Continue the tour
 
-[[10 · Reliability & Recovery →|10-Reliability-and-Recovery]]
+[[10-Reliability-and-Recovery|10 · Reliability & Recovery →]]
 
-[[← 08 · FIRE & Planning|08-FIRE-and-Planning]]
+[[08-FIRE-and-Planning|← 08 · FIRE & Planning]]
