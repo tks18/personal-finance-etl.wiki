@@ -228,6 +228,6 @@ Elsewhere, boring is a feature.
 
 ### Continue the tour
 
-[[03 · Follow the Data →|03-Follow-the-Data]]
+[[03-Follow-the-Data|03 · Follow the Data →]]
 
-[[← 01 · Why This Exists|01-Why-This-Exists]]
+[[01-Why-This-Exists|← 01 · Why This Exists]]
