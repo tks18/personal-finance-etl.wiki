@@ -231,6 +231,6 @@ The simulation is valuable because the financial model beneath it is connected, 
 
 ### Continue the tour
 
-[[09-Warehouse-and-Power-BI|09 · Warehouse & Power BI →]]
+[[09 · Warehouse & Power BI →|09-Warehouse-and-Power-BI]]
 
-[[07-Cash-Flow-and-Wealth|← 07 · Cash Flow & Wealth]]
+[[← 07 · Cash Flow & Wealth|07-Cash-Flow-and-Wealth]]

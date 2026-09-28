@@ -215,6 +215,6 @@ That is the foundation for self-healing and recovery.
 
 ### Continue the tour
 
-[[05-Financial-Model|05 · Financial Model →]]
+[[05 · Financial Model →|05-Financial-Model]]
 
-[[03-Follow-the-Data|← 03 · Follow the Data]]
+[[← 03 · Follow the Data|03-Follow-the-Data]]

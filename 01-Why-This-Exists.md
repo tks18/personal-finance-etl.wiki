@@ -198,6 +198,6 @@ The rest of this Wiki explains how.
 
 ### Continue the tour
 
-[[02-Architecture-Tour|02 · Architecture Tour →]]
+[[02 · Architecture Tour →|02-Architecture-Tour]]
 
-[[Home|← Wiki Home]]
+[[← Wiki Home|Home]]

@@ -8,7 +8,7 @@ This Wiki has one job:
 
 If you want the project snapshot, start with the repository README.
 
-If you want exact schemas, formulas, contracts, configuration fields or implementation details, use [`/docs`](https://github.com/tks18/personal-finance-etl/tree/master/docs).
+If you want exact schemas, formulas, contracts, configuration fields or implementation details, use [`/docs`](https://github.com/tks18/personal-finance-etl/blob/master/docs/README.md).
 
 If you want the implementation itself, the source is the final authority.
 
@@ -53,20 +53,18 @@ The interesting part is how those pieces work together to turn messy evidence in
 
 ## The guided tour
 
-| Stop | Question |
-| --- | --- |
-| [[01-Why-This-Exists|01 · Why This Exists]] | What problem forced this project to exist? |
-| [[02-Architecture-Tour|02 · Architecture Tour]] | What are the major planes of the system? |
-| [[03-Follow-the-Data|03 · Follow the Data]] | What happens to one piece of evidence from discovery to decision support? |
-| [[04-Operational-Truth|04 · Operational Truth]] | Why does the application need memory outside the analytical warehouse? |
-| [[05-Financial-Model|05 · Financial Model]] | How does raw activity become financial meaning? |
-| [[06-Investment-Engine|06 · Investment Engine]] | How do lots, reconciliation, benchmarks and returns fit together? |
-| [[07-Cash-Flow-and-Wealth|07 · Cash Flow & Wealth]] | How does the household model reconstruct cash and wealth? |
-| [[08-FIRE-and-Planning|08 · FIRE & Planning]] | How does current financial state become planning state? |
-| [[09-Warehouse-and-Power-BI|09 · Warehouse & Power BI]] | Why do Bronze, Silver and Gold exist? |
-| [[10-Reliability-and-Recovery|10 · Reliability & Recovery]] | What happens when state drifts or execution fails? |
-| [[11-Engineering-Decisions|11 · Engineering Decisions]] | Which design choices define the project? |
-| [[12-Project-Journey-and-Whats-Next|12 · Project Journey & What's Next]] | How did the project get here, and what comes next? |
+1. [[Why This Exists|01-Why-This-Exists]]
+2. [[Architecture Tour|02-Architecture-Tour]]
+3. [[Follow the Data|03-Follow-the-Data]]
+4. [[Operational Truth|04-Operational-Truth]]
+5. [[Financial Model|05-Financial-Model]]
+6. [[Investment Engine|06-Investment-Engine]]
+7. [[Cash Flow & Wealth|07-Cash-Flow-and-Wealth]]
+8. [[FIRE & Planning|08-FIRE-and-Planning]]
+9. [[Warehouse & Power BI|09-Warehouse-and-Power-BI]]
+10. [[Reliability & Recovery|10-Reliability-and-Recovery]]
+11. [[Engineering Decisions|11-Engineering-Decisions]]
+12. [[Project Journey & What's Next|12-Project-Journey-and-Whats-Next]]
 
 ---
 
@@ -115,10 +113,10 @@ I would rather extract an abstraction from a system I use than design universali
 
 ## Start here
 
-[[01-Why-This-Exists|Begin the guided tour →]]
+**Next → [[Why This Exists|01-Why-This-Exists]]**
 
 ### Go deeper
 
-- [Technical documentation](https://github.com/tks18/personal-finance-etl/tree/master/docs)
+- [Documentation Portal](https://github.com/tks18/personal-finance-etl/blob/master/docs/README.md)
 - [Source code](https://github.com/tks18/personal-finance-etl)
 - [PyPI](https://pypi.org/project/personal-finance-etl/)

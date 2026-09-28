@@ -274,6 +274,6 @@ That is a financial correctness decision as much as an engineering decision.
 
 ### Continue the tour
 
-[[07-Cash-Flow-and-Wealth|07 · Cash Flow & Wealth →]]
+[[07 · Cash Flow & Wealth →|07-Cash-Flow-and-Wealth]]
 
-[[05-Financial-Model|← 05 · Financial Model]]
+[[← 05 · Financial Model|05-Financial-Model]]

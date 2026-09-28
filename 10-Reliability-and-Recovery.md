@@ -211,6 +211,6 @@ That principle explains `PENDING_BRONZE`, rebuilt analytical layers and much of 
 
 ### Continue the tour
 
-[[11-Engineering-Decisions|11 · Engineering Decisions →]]
+[[11 · Engineering Decisions →|11-Engineering-Decisions]]
 
-[[09-Warehouse-and-Power-BI|← 09 · Warehouse & Power BI]]
+[[← 09 · Warehouse & Power BI|09-Warehouse-and-Power-BI]]
