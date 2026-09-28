@@ -1,476 +1,204 @@
 # 03 · Follow the Data
 
-Let's follow one source artifact through the system.
+Architecture becomes easier to understand when we follow one piece of evidence through the system.
 
-This is where the architecture stops being boxes and becomes a lifecycle.
+Imagine a new mutual-fund broker snapshot appears.
+
+---
+
+## 1 · Discover the evidence
+
+The application first identifies the source and asks:
 
 ```text
-file
-→ evidence
-→ synchronized source state
-→ canonical finance
-→ analytical state
-→ decision contract
+Is this new?
+Has it changed?
+Was it renamed?
+Is it already synchronized?
 ```
+
+The Control Plane provides the operational memory needed to answer those questions.
 
 ---
 
-## Our example
+## 2 · Preserve the evidence
 
-Imagine today's mutual-fund broker snapshot arrives.
+Before the analytical model becomes the only representation of the source, actionable evidence is persisted behind the Control Plane boundary.
 
-It joins a production environment that already contained **1,608 source artifacts as of 24 September 2026**.
+That gives the project a useful asymmetry:
 
-The question is not:
-
-> Can Python read this file?
-
-The interesting questions are:
-
-```text
-Have I seen it before?
-Did its content change?
-Do I have the raw bytes?
-Has it reached Bronze?
-What historical state should it replace?
-What canonical financial state does it affect?
-Which analytical contracts must be rebuilt?
-```
+> **Derived state can be disposable because evidence is not.**
 
 ---
 
-## Step 1 · Discover
+## 3 · Synchronize Bronze
 
-The orchestrator discovers configured sources.
-
-Production code includes patterns such as:
-
-```python
-discovered_files = categorize_statement_files(
-    self.cfg.STATEMENTS_FOLDER,
-    strict=True,
-)
-```
-
-and explicit configured sources:
-
-```python
-discovered_files["opening_balances"] = [
-    self.cfg.OPENING_BALANCE_CSV_PATH
-]
-```
-
-Discovery answers:
-
-> **What exists right now?**
-
-It does not decide what needs processing.
-
----
-
-## Step 2 · Compare with operational memory
-
-The Control Plane already knows previously ingested artifact identity.
-
-`FileSyncService` compares the discovered environment with the registry.
-
-Conceptually:
+The artifact enters the normal Bronze synchronization lifecycle.
 
 ```mermaid
 flowchart LR
-    DISC["Discovered Artifact"] --> KNOWN{"Known Path?"}
-    KNOWN -->|"No"| NEW["NEW"]
-    KNOWN -->|"Yes"| HASH{"Hash Policy?"}
-    HASH -->|"No"| KEEP["UNCHANGED"]
-    HASH -->|"Yes"| DIFF{"Hash Changed?"}
-    DIFF -->|"No"| KEEP
-    DIFF -->|"Yes"| CHG["CHANGED"]
+    A["Actionable Artifact"] --> P["PENDING_BRONZE"]
+    P --> E["Extract"]
+    E --> B["Synchronize Bronze"]
+    B --> S["SYNCED"]
 ```
 
-The production pipeline then builds the actionable subset:
+Bronze has two broad replacement behaviors.
 
-```python
-actionable_all = {
-    key: new_files.get(key, []) + changed_files.get(key, [])
-    for key in discovered_files.keys()
-}
-```
+### Current/reference state
 
-This is the distinction:
+The complete Bronze table can be replaced.
 
-> **Discover everything. Process what changed.**
+### Historical/file-owned state
+
+Only the rows owned by the changed artifact are replaced.
+
+That distinction lets historical evidence accumulate without forcing every run to reload every source file.
 
 ---
 
-## Step 3 · Persist raw evidence
+## 4 · Read complete Bronze
 
-If the snapshot is actionable, its bytes are stored in SQLite.
+Incremental ingestion stops at Bronze.
 
-The artifact registry carries state such as:
+The analytical model does **not** try to incrementally patch every downstream table.
 
-```text
-identity
-relative path
-category
-physical type
-hash
-size
-first ingestion
-last ingestion
-sync status
-```
-
-The payload table carries the raw bytes.
-
-So:
+Instead:
 
 ```text
-filesystem file
-      ↓
-durable evidence
-```
-
-happens before the artifact is considered synchronized analytically.
-
----
-
-## Step 4 · Enter `PENDING_BRONZE`
-
-The artifact now exists in the Control Plane but has not yet successfully reached Bronze.
-
-Its state is:
-
-```text
-PENDING_BRONZE
-```
-
-That distinction is subtle but important.
-
-```text
-I have the evidence
-```
-
-does not mean:
-
-```text
-the analytical warehouse successfully incorporated it
-```
-
----
-
-## Step 5 · Extract from the actionable subset
-
-Only new/changed sources need fresh extraction.
-
-```text
-1,608 discovered artifacts
+incremental evidence synchronization
         ↓
-new + changed subset
+complete Bronze state
         ↓
-extraction
+deterministic analytical rebuild
 ```
 
-The size of the actionable subset can be dramatically smaller than the discovered population.
-
-That is the performance reason for the Control Plane + persistent Bronze architecture.
+For this local workload, that is a very attractive trade-off.
 
 ---
 
-## Step 6 · Synchronize Bronze
+## 5 · Build canonical finance
 
-Now source semantics matter.
+Source-specific names and shapes are normalized into financial contracts.
 
-### Historical/event source
+The pipeline stops asking:
 
-A changed file replaces only the Bronze rows it owns.
+> What did this broker call the field?
 
-```text
-changed file
-      ↓
-remove old partition
-      ↓
-insert replacement
-      ↓
-preserve unrelated history
-```
+and starts asking:
 
-### Current/reference source
+> What financial concept does this represent?
 
-The correct behaviour can be full replacement.
-
-```text
-old current state
-      ↓
-replace
-      ↓
-new current state
-```
-
-"Incremental" is not one universal SQL strategy.
-
-It depends on what the source represents.
+That is the anti-corruption boundary between vendor data and the financial model.
 
 ---
 
-## Step 7 · Mark the artifact `SYNCED`
+## 6 · Enter the financial engines
 
-Only after successful Bronze persistence does the Control Plane transition:
+Canonical state then feeds the parts of the system that need richer behavior.
 
-```text
-PENDING_BRONZE
-      ↓
-SYNCED
-```
-
-Now the system knows both:
+For investments:
 
 ```text
-the evidence exists
-and
-its analytical source state is synchronized
-```
-
----
-
-## Step 8 · Read complete Bronze
-
-This is the architectural pivot.
-
-The system does **not** pass only today's changed file into the financial engines.
-
-It reads complete Bronze state.
-
-Production flow includes:
-
-```python
-full_dataset = bronze.get_full_dataset(
-    extracted_data.mappings,
-)
-```
-
-So:
-
-```text
-incremental source synchronization
+transactions
++
+market state
++
+instrument metadata
++
+benchmark state
         ↓
-complete analytical state
+FIFO / reconciliation / returns / tax-aware state
 ```
 
-Downstream finance no longer needs to ask which files changed today.
-
----
-
-## Step 9 · Build canonical finance
-
-Complete Bronze enters the Polars transformation DAG.
-
-```mermaid
-flowchart LR
-    BR["Source-Shaped Bronze"] --> MAP["Mapping / Normalization"]
-    MAP --> CAN["Canonical Finance"]
-```
-
-Source vocabulary becomes concepts such as:
+For the household:
 
 ```text
-purchase
-sale
-market observation
 income
-expense
-transfer
-opening balance
-```
-
-The broker's worksheet shape disappears from the downstream interface.
-
----
-
-## Step 10 · Enter the financial engines
-
-If our artifact affects mutual-fund state, canonical investment contracts flow into the shared investment engine.
-
-```text
-canonical purchases
-canonical sales
-canonical market state
-investment master
-benchmark state
+expenses
+transfers
+opening balances
+investment state
         ↓
-per-ISIN processing
+cash flow / wealth / planning
 ```
-
-The engine reconstructs:
-
-```text
-FIFO lots
-broker reconciliation
-tax state
-benchmark state
-returns
-```
-
-The household engine then consumes the relevant investment state alongside household activity.
 
 ---
 
-## Step 11 · Rebuild analytical contracts
+## 7 · Publish Silver and Gold
 
-Silver and Gold are rebuilt from the complete run state.
+The analytical outputs are published through explicit contracts.
 
-```mermaid
-flowchart LR
-    BR["Complete Bronze"] --> CAN["Canonical State"]
-    CAN --> ENG["Financial Engines"]
-    ENG --> SIL["20 Silver Contracts"]
-    ENG --> GOLD["17 Gold Marts"]
-```
+Silver preserves reusable canonical financial state.
 
-This is deliberately different from Raw/Bronze.
+Gold serves decision-oriented grains for Power BI and application consumption.
+
+The current warehouse exposes:
 
 ```text
-Raw/Bronze
-→ incremental synchronization
-
-Silver/Gold
-→ deterministic reconstruction
+20 Silver contracts
+17 Gold marts
 ```
 
-Different layers optimize different problems.
+but the important idea is not the count.
+
+It is that every persistent analytical dataset has an explicit identity and grain.
 
 ---
 
-## Step 12 · Publish by contract
+## 8 · Reach the decision surface
 
-The analytical output is not saved because its variable name happens to look Gold-ish.
-
-Publication is registry-driven.
-
-```python
-contracts = sorted(
-    (c for c in DATA_CONTRACT_REGISTRY if c.layer == "gold"),
-    key=lambda c: c.publication_order,
-)
-```
-
-Each contract declares:
+The same financial engine can support:
 
 ```text
-physical table
-domain
-grain
-producer
-publication order
+Power BI
+CLI
+Desktop
 ```
 
-So persistence identity is explicit.
+without reimplementing the financial methodology in each interface.
 
 ---
 
-## Step 13 · Reach Power BI
+## What happens if analytical state disappears?
 
-Once Gold is committed, the artifact's financial consequences can appear in decision surfaces.
+This is where the lifecycle becomes more interesting.
 
-Our one broker snapshot may eventually affect:
+If the Control Plane says an artifact is synchronized but required Bronze/Meta state is missing, the artifact can be returned to:
 
 ```text
-investment market value
-allocation
-tax state
-after-tax wealth
-portfolio performance
-FIRE
+PENDING_BRONZE
 ```
 
-That is the full lineage conceptually:
+The next run then sends it through the **same normal path**.
 
-```mermaid
-flowchart TB
-    FILE["Broker Snapshot"] --> RAW["Raw Evidence"]
-    RAW --> BR["Bronze"]
-    BR --> CAN["Canonical Investment State"]
-    CAN --> LOT["FIFO / Tax Lots"]
-    LOT --> INV["Investment Analytics"]
-    INV --> WEALTH["Household Wealth"]
-    INV --> GOLD["Investment Gold"]
-    WEALTH --> GOLD2["Wealth / Planning Gold"]
-    GOLD --> BI["Power BI"]
-    GOLD2 --> BI
+```text
+new
++
+changed
++
+PENDING_BRONZE
+        ↓
+normal ingestion
 ```
 
-One file can matter across multiple financial domains.
+Recovery therefore reuses production behavior.
 
 ---
 
-## Why this lifecycle scales better
+## What happens if a source file is renamed?
 
-The key is not that every stage is incremental.
+A pure rename is treated as identity migration rather than new financial evidence.
 
-It is that **the expensive growing history is not repeatedly reparsed**.
-
-```text
-growing source population
-      ↓
-change-aware ingestion
-      ↓
-persistent Bronze
-      ↓
-fast complete-state analytics
-```
-
-On my current environment, the hardened end-to-end run is approximately:
-
-```text
-~14–17 seconds
-```
-
-versus roughly:
-
-```text
-~23 seconds
-```
-
-before the hardening cycle.
-
-Those are environment-specific observations, not universal package benchmarks.
-
----
-
-## What lineage exists today?
-
-The system has strong operational provenance through:
-
-```text
-artifact identity
-payload
-sync state
-run history
-configuration snapshots
-execution logs
-contract registry
-```
-
-But it is not yet a normalized graph of every:
-
-```text
-run
-→ artifact
-→ Bronze partition
-→ Silver contract
-→ Gold contract
-```
-
-edge.
-
-That is an important boundary.
-
-The architecture supports recovery and traceability without pretending to have row-level enterprise lineage.
+The path-derived identity moves across the operational and analytical bookkeeping while the underlying evidence remains the same.
 
 ---
 
 ## The lifecycle in one sentence
 
-> **Persist what arrived, process what changed, reconstruct from complete state, and publish only explicit analytical contracts.**
+> **Preserve evidence incrementally, reconstruct finance deterministically, publish decisions selectively.**
+
+That sentence explains a surprising amount of the architecture.
 
 ---
 
@@ -479,9 +207,11 @@ The architecture supports recovery and traceability without pretending to have r
 ### Canonical docs
 
 - [Data Lifecycle](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/data-lifecycle.md)
-- [Warehouse Architecture](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/warehouse-architecture.md)
+- [Bronze Data Contracts](https://github.com/tks18/personal-finance-etl/blob/master/docs/reference/bronze-data-contracts.md)
 - [Adding a Data Source](https://github.com/tks18/personal-finance-etl/blob/master/docs/developer/adding-data-sources.md)
 
 ### Continue the tour
 
-**← [[Architecture Tour|02-Architecture-Tour]] · Next → [[Inside the Control Plane|04-Inside-the-Control-Plane]]**
+[[04 · Operational Truth →|04-Operational-Truth]]
+
+[[← 02 · Architecture Tour|02-Architecture-Tour]]

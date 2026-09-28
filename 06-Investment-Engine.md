@@ -1,526 +1,265 @@
 # 06 · Investment Engine
 
-The investment engine reconstructs **economic history**, not just portfolio totals.
+The Investment Engine is where transaction history becomes portfolio state.
 
-It combines:
-
-```text
-transactions
-market data
-broker state
-benchmark state
-tax policy
-time
-```
-
-to rebuild what happened to capital.
-
----
-
-## The investment pipeline
-
-```mermaid
-flowchart TB
-    MASTER["Investment Master"] --> CAN["Canonical Investment State"]
-    BUY["Purchases"] --> CAN
-    SELL["Sales"] --> CAN
-    MKT["Market Data"] --> CAN
-    BM["Benchmark Data"] --> CAN
-
-    CAN --> ISIN["Per-ISIN Processing"]
-    ISIN --> FIFO["FIFO Lot State"]
-    FIFO --> RECON["Broker Reconciliation"]
-    RECON --> SHADOW["Shadow Benchmark"]
-    SHADOW --> TAX["Tax-Aware State"]
-    TAX --> PERF["Return / Drawdown State"]
-    PERF --> HIER["ISIN → Class → Portfolio"]
-```
-
-The asset-specific pipelines end before the shared investment methodology begins.
-
----
-
-## Stocks and mutual funds converge
-
-Stocks and mutual funds can arrive through different source shapes.
-
-But downstream analytics should not care.
-
-```mermaid
-flowchart LR
-    STOCK["Stock-Specific Pipeline"] --> CAN["Canonical Investment Contracts"]
-    MF["Mutual-Fund Pipeline"] --> CAN
-    CAN --> ENG["Shared Investment Engine"]
-```
-
-The canonical contracts normalize concepts such as:
+Its core journey is:
 
 ```text
-ISIN
-purchase date
-purchase quantity
-purchase price
-sale date
-sale quantity
-sale price
-market price
-benchmark identity
-tax classification
+buy
+→ lot
+→ hold
+→ partial/full sell
+→ realized state
+→ remaining inventory
+→ current valuation
+→ performance
+→ tax-aware planning state
 ```
 
-This is one of the key extension seams in the project.
+Stocks and mutual funds arrive through different source adapters, but once they reach canonical financial contracts the shared methodology can take over.
 
 ---
 
-## Why processing happens per ISIN
+## Why lots exist
 
-Tax-lot state for one instrument does not require mutable inventory from another.
+A current holding tells me **what I own now**.
 
-That makes ISIN a natural isolation boundary.
+It does not necessarily tell me **how I got there**.
 
-```mermaid
-flowchart TB
-    PORT["Canonical Portfolio"] --> A["ISIN A Worker"]
-    PORT --> B["ISIN B Worker"]
-    PORT --> C["ISIN C Worker"]
-
-    A --> COMB["Combine Analytical State"]
-    B --> COMB
-    C --> COMB
-```
-
-This gives the system:
-
-```text
-state isolation
-+
-parallelism
-```
-
-without sharing mutable lot queues across instruments.
-
----
-
-## Purchases create economic inventory
-
-A purchase is not only:
-
-```text
-quantity × price
-```
-
-It creates a lot with history.
-
-Conceptually:
-
-```text
-TaxLot
-├── acquisition date
-├── remaining quantity
-├── purchase price / cost
-├── benchmark quantity
-└── benchmark purchase price
-```
-
-That lot can remain active for years.
-
-Its acquisition history matters later for both performance and tax.
-
----
-
-## Sales consume that history
-
-A sale changes the inventory available to every future observation.
-
-The production algorithm therefore uses explicit state:
-
-```python
-while rem > 0 and self._active_lots:
-    lot = self._active_lots[0]
-    consumed = min(rem, lot.qty)
-
-    age_sale = max(
-        (sell_date - lot.date).days,
-        1,
-    )
-
-    holding_type = self.fy_table.get_holding_type(
-        age_sale,
-        self.tax_type,
-        self.tax_subtype,
-        lot.date,
-        sell_date,
-    )
-```
-
-This is why FIFO is not forced into a purely vectorized dataframe abstraction.
-
-The state transition is the financial methodology.
-
----
-
-## Partial disposal matters
-
-Suppose:
+If I bought the same instrument several times:
 
 ```text
 Lot A
-100 units
+Lot B
+Lot C
 ```
 
-and I sell:
+those lots can have different:
 
 ```text
-40 units
+purchase dates
+cost bases
+holding periods
+returns
+tax treatment
 ```
 
-The lot does not disappear.
-
-It becomes:
-
-```text
-60 units remaining
-```
-
-The associated shadow benchmark exposure must also be reduced proportionally.
-
-Production logic preserves that relationship:
-
-```python
-new_shadow_qty = (
-    lot.shadow_qty
-    - (lot.shadow_qty * (rem / lot.qty))
-    if lot.shadow_qty
-    else 0
-)
-```
-
-One sale therefore changes both real and benchmark inventory.
+Collapsing them too early destroys useful financial history.
 
 ---
 
-## Broker reconciliation anchors current truth
+## FIFO turns history into state
 
-Historical transaction evidence can be incomplete.
+The current methodology uses FIFO.
 
-The broker can still report authoritative current quantity.
-
-The engine compares:
+A sale consumes the oldest available lot first.
 
 ```text
-reconstructed quantity
-vs
-broker quantity
+Lot A  ─┐
+Lot B   ├─ FIFO queue
+Lot C  ─┘
+   ↓
+Sell
+   ↓
+consume A first
+then B if needed
 ```
 
-If the broker reports more than reconstructed history:
+Partial disposal matters because a lot can survive a sale with reduced quantity.
 
-```python
-if broker_qty > current_units + 1e-8:
-    diff = broker_qty - current_units
-
-    self.buy(
-        market_date,
-        diff,
-        0.0,
-        0.0,
-        benchmark_price,
-    )
-```
-
-The exact reconciliation mechanism is less important than the principle:
-
-> **Transactions explain history; broker state anchors current truth.**
+The remaining inventory therefore carries history forward.
 
 ---
 
-## Reconciliation does not rewrite history
+## Realized and unrealized state are different
 
-A reconciliation adjustment has a different evidentiary status from an observed purchase.
+A consumed lot contributes to realized state.
 
-So:
+An active lot contributes to current/unrealized state.
 
 ```text
-reconciled current inventory
-≠ observed historical acquisition
+sold history
+→ realized gain/loss
+
+open inventory
+→ unrealized gain/loss
+→ tax-if-sold
 ```
 
-This distinction becomes especially important for tax interpretation.
-
-The system prefers an honest current state with explicit provenance over pretending incomplete history was complete.
+Those states should not be mixed simply because they belong to the same ISIN.
 
 ---
 
-## Shadow benchmark portfolio
+## Broker reconciliation anchors current state
 
-Benchmark comparison follows actual capital deployment.
+Transaction history can be incomplete or imperfect.
 
-When real capital is invested:
+The broker's current position therefore acts as an independent reconciliation anchor.
 
 ```text
-real lot
-+
-benchmark-equivalent shadow lot
+reconstructed quantity/cost
+        ↕
+broker current state
 ```
 
-are created from the same economic deployment.
+If they disagree, the engine can reconcile the active inventory.
 
-```mermaid
-flowchart LR
-    CASH["Capital Deployment"] --> REAL["Real Investment Lot"]
-    CASH --> SHADOW["Shadow Benchmark Lot"]
-    REAL --> RR["Actual Return State"]
-    SHADOW --> BR["Benchmark Return State"]
-    RR --> ACTIVE["Relative Performance"]
-    BR --> ACTIVE
-```
+But reconciliation does not magically create missing historical evidence.
 
-This is materially different from placing an unrelated index CAGR beside the investment return.
+A synthetic quantity/basis adjustment is useful for current-state coherence while carrying weaker acquisition evidence than an observed purchase.
+
+That distinction matters for tax review.
 
 ---
 
-## Why timing matters
+## Tax lots are part of the investment story
 
-Suppose:
-
-```text
-₹100,000 invested in 2022
-₹100,000 invested in 2026
-```
-
-Those capital amounts did not experience the same market history.
-
-The shadow benchmark respects that.
+Tax-oriented state follows the lot history.
 
 Conceptually:
 
 ```text
-Shadow Quantity
-= Capital Deployed / Benchmark Price at Deployment
+acquisition date
++
+sale/reference date
++
+instrument tax classification
++
+configured financial-year context
+        ↓
+holding treatment
+        ↓
+realized / tax-if-sold state
 ```
 
-At a later valuation date:
+The application uses this for portfolio planning and filing guidance.
 
-```text
-Benchmark Value
-= Shadow Quantity × Current Benchmark Price
-```
+It does not claim to replace final tax-return due diligence.
 
-So benchmark state follows the same capital timing as the real investment.
+Exact holding/rate semantics belong in the canonical Tax Methodology docs.
 
 ---
 
-## Performance is cash-flow aware
+## Shadow benchmark portfolios
 
-The numerical XIRR wrapper is tiny:
+Comparing only final returns can hide timing.
 
-```python
-def calculate_xirr(
-    dates: list[date],
-    amounts: list[float],
-) -> float:
-    try:
-        result = xirr(dates, amounts)
-        return (
-            float(result)
-            if result is not None
-            else float("nan")
-        )
-    except Exception:
-        return float("nan")
+So the engine asks a stronger question:
+
+> **What if the same investment cash flows had been directed to the mapped benchmark?**
+
+That creates a shadow benchmark portfolio with the same contribution timing.
+
+```text
+actual cash flow timing
+        ├── actual instrument
+        └── mapped benchmark
 ```
 
-The hard part is constructing the correct cash-flow series.
+Now the comparison is about investment choice rather than simply comparing unrelated start/end returns.
 
 ---
 
-## Return grain matters
+## XIRR is cash-flow aware
 
-At ISIN grain:
+Investment performance is reconstructed from dated cash flows.
 
-```text
-ISIN purchases
-ISIN sales
-ISIN terminal value
-        ↓
-ISIN XIRR
-```
-
-At portfolio grain:
+At a conceptual level:
 
 ```text
-portfolio external investment flows
-portfolio terminal value
-        ↓
-Portfolio XIRR
+buys
+→ negative cash flows
+
+sells
+→ positive cash flows
+
+remaining terminal value
+→ final positive cash flow
 ```
 
-Therefore:
+Then XIRR solves for the annualized rate consistent with those dated flows.
+
+Portfolio XIRR must be reconstructed at portfolio grain.
+
+It is not:
 
 ```text
-Portfolio XIRR
-≠ average(ISIN XIRR)
+average(ISIN XIRR)
 ```
 
-This is one of the most important analytical rules in the project.
+Degenerate cash-flow patterns can make XIRR undefined, which is a different economic state from a meaningful 0% return.
 
 ---
 
 ## After-tax performance
 
-Active lots contain embedded estimated tax state.
+The engine can also replace the terminal market value with a modelled after-tax liquidation value.
 
-So the engine can replace:
-
-```text
-pre-tax terminal market value
-```
-
-with:
+That creates a useful planning comparison:
 
 ```text
-estimated after-tax terminal value
+pre-tax XIRR
+vs
+after-tax XIRR
 ```
 
-and solve:
-
-```text
-After-Tax XIRR
-```
-
-That lets tax affect performance and household planning consistently.
+The difference represents tax drag under the modelled assumptions.
 
 ---
 
 ## Historical path risk
 
-The current serving model also retains Max Drawdown.
+A final return does not describe the journey.
 
-Conceptually:
+The engine therefore also considers path-sensitive measures such as drawdown.
 
-```text
-Peak_t       = highest value observed through t
-Drawdown_t   = Value_t / Peak_t - 1
-Max Drawdown = worst Drawdown_t
-```
+Two portfolios can reach similar endpoints through very different experiences.
 
-It describes historical path experience.
-
-It does not predict future loss.
+That matters for decision-making and planning.
 
 ---
 
-## Outperforming Lot Ratio
+## Aggregation is hierarchical
 
-The current metric name is intentionally descriptive:
-
-```text
-Outperforming Lot Ratio
-= Active Lots Outperforming Benchmark / Active Lots
-```
-
-It replaced the older `Outperformance_Probability` label because the calculation is not a probabilistic forecast.
-
-That rename is a small example of something important:
-
-> **Metric names are part of the analytical contract.**
-
----
-
-## The engine aggregates hierarchically
-
-```mermaid
-flowchart TB
-    LOT["Date × ISIN × Lot"] --> ISIN["Date × ISIN"]
-    ISIN --> SUB["Date × Subtype"]
-    ISIN --> CLASS["Date × Class"]
-    ISIN --> TYPE["Date × Instrument Type"]
-    ISIN --> SEC["Date × Sector"]
-    ISIN --> IND["Date × Industry"]
-    ISIN --> PORT["Date × Portfolio"]
-```
-
-At each level:
+Lot-level state can be recomputed upward through meaningful grains:
 
 ```text
-additive values
-→ aggregate
-
-weights
-→ recompute
-
-XIRR / CAGR / drawdown
-→ target-grain methodology
+Lot
+→ ISIN
+→ subtype
+→ class
+→ instrument type
+→ sector / industry
+→ portfolio
 ```
 
-This is not merely `group_by()`.
-
----
-
-## Portfolio management is another view
-
-The monthly portfolio-management mart uses:
-
-```text
-Month × ISIN
-```
-
-and can combine:
-
-```text
-actual allocation
-target allocation
-allocation drift
-rebalance state
-```
-
-Target allocation and tolerance come from financial policy.
-
-Market state determines actual allocation.
-
-The engine compares them.
+Non-additive measures such as XIRR are recomputed at the target grain rather than averaged upward.
 
 ---
 
 ## Failure semantics protect completeness
 
-Per-ISIN parallelism does not mean partial success is acceptable.
+Per-ISIN work can run independently.
+
+But:
 
 ```text
-one ISIN fails
-      ↓
-investment stage fails
-      ↓
-run rolls back
-      ↓
-Control Plane records failure
+19 successful instruments
++
+1 failed instrument
+≠
+successful portfolio
 ```
 
-For this financial model:
+A worker failure propagates rather than silently producing an incomplete portfolio.
 
-> **An incomplete portfolio must not look like a successful portfolio.**
+That is a financial correctness decision as much as an engineering decision.
 
 ---
 
-## What the engine does not claim
+## The Investment Engine in one sentence
 
-It does not claim that:
-
-```text
-broker reconciliation recreates missing historical evidence
-estimated tax is an observed tax payment
-benchmark outperformance predicts future alpha
-Max Drawdown predicts future drawdown
-XIRR is always defined for every degenerate cash-flow pattern
-```
-
-Those boundaries matter as much as the formulas.
-
----
-
-## The investment engine in one sentence
-
-> **Reconstruct capital history at lot grain, reconcile current state against independent evidence, preserve benchmark timing, and only then aggregate performance upward.**
+> **Preserve lot history long enough to reconstruct current state, realized history, performance and tax-aware decision support without confusing one grain for another.**
 
 ---
 
@@ -529,9 +268,12 @@ Those boundaries matter as much as the formulas.
 ### Canonical docs
 
 - [Investment Analytics](https://github.com/tks18/personal-finance-etl/blob/master/docs/finance/investment-analytics.md)
+- [Tax Methodology](https://github.com/tks18/personal-finance-etl/blob/master/docs/finance/tax-methodology.md)
 - [Metrics & Methodology](https://github.com/tks18/personal-finance-etl/blob/master/docs/finance/metrics-and-methodology.md)
 - [Silver Data Contracts](https://github.com/tks18/personal-finance-etl/blob/master/docs/reference/silver-data-contracts.md)
 
 ### Continue the tour
 
-**← [[Financial Model|05-Financial-Model]] · Next → [[Tax-Lot Accounting|07-Tax-Lot-Accounting]]**
+[[07 · Cash Flow & Wealth →|07-Cash-Flow-and-Wealth]]
+
+[[← 05 · Financial Model|05-Financial-Model]]
