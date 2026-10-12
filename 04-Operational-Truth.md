@@ -1,220 +1,102 @@
 # 04 · Operational Truth
 
-Why does a local personal-finance application need a Control Plane?
+The Control Plane exists because “the warehouse has data” is not enough to answer operational questions such as: Which source changed? Which run processed it? Was it renamed? Did synchronization complete? Which configuration governed the run?
 
-Because analytical state alone cannot answer:
+## The Control Plane is historical memory
 
-```text
-What evidence have I seen?
-What changed?
-What synchronized?
-What failed?
-Which configuration produced this run?
-Can the analytical plane still prove the state I think exists?
+The SQLite Control Plane contains eight core tables covering runs, failures, configuration snapshots, artifact registry, retained payload relationships, artifact-run events, and simulation runs.
+
+```mermaid
+erDiagram
+    CP_RUNS ||--o{ CP_RUN_FAILURES : records
+    CP_RUNS ||--o{ CP_ARTIFACT_RUN_EVENTS : emits
+    CP_RUNS ||--o{ CP_SIMULATION_RUNS : contains
+    CP_SETTINGS_SNAPSHOTS ||--o{ CP_RUNS : configures
+    CP_RULES_SNAPSHOTS ||--o{ CP_RUNS : governs
+    CP_FILE_REGISTRY ||--o| CP_FILE_PAYLOADS : retains
+    CP_FILE_REGISTRY ||--o{ CP_ARTIFACT_RUN_EVENTS : histories
 ```
 
-The Control Plane is the application's answer to those questions.
+## Identity is not path
 
----
+An artifact has identity, location, content, synchronization state, and history. Those are related but different concepts.
 
-## Operational truth and analytical truth are different
+A rename should not automatically become “old financial evidence deleted, brand-new evidence created.” The lifecycle machinery can migrate identity when the rename is unambiguous, preserving continuity across the Control Plane, Bronze ownership, and Meta projection.
 
-The central ownership rule is:
+## Events explain change
 
-```text
-SQLite
-→ operational truth + raw evidence
+Artifact-run events record what happened during a run: discovery, content change, reingestion, rename, removal, healing, synchronization, and virtual-artifact transitions.
 
-DuckDB
-→ analytical state
-```
+The event record can preserve observed path/hash and previous/new status, so operational history does not collapse into the latest registry row.
 
-DuckDB is excellent at analytical work.
+## Run provenance
 
-That does not mean it should also be the historical memory of every ingestion event, run failure and configuration snapshot.
+A run is more than a timestamp. It is connected to Settings and FinancialRules snapshots, lifecycle state, failures, execution context, and simulation records.
 
-Separating those jobs keeps each database focused.
+That means “which rules produced this result?” is answerable without assuming today’s configuration was also yesterday’s configuration.
 
----
+## Control Plane versus DuckDB Meta
 
-## Artifact memory
+DuckDB Meta exposes current analytical context beside the warehouse. It is useful for BI and inspection, but it is not the historical authority.
 
-Every known source artifact has operational identity.
+> SQLite remembers the operational story. DuckDB Meta tells the analytical database what the current story looks like.
 
-Conceptually, the Control Plane remembers:
+Giving those jobs to different stores keeps both models cleaner.
 
-```text
-identity
-path
-category
-content fingerprint
-synchronization state
-timestamps
-```
+## Current state and historical state
 
-That lets the application distinguish a genuinely new source from something it has already processed.
+The artifact registry answers questions about the latest known state of an artifact. Artifact-run events answer how that state changed over time.
 
----
-
-## Raw evidence
-
-The Control Plane can also retain the source payload itself.
-
-That means:
+That distinction mirrors a common data-modeling pattern:
 
 ```text
-source disappears later
-≠
-evidence necessarily disappears
+current projection  ≠  event history
 ```
 
-This is one of the strongest durability boundaries in the system.
+Both are useful. Current state is efficient for deciding what to do next. Event history is necessary for explaining how the system got there.
 
----
+## Rename versus change
 
-## Synchronization state
+A rename changes location. A content change changes evidence. Those should not automatically have the same consequence.
 
-Two states matter conceptually:
+When identity migration is safe, a rename can preserve continuity. When content changes, the artifact becomes actionable for re-ingestion. When rename evidence is ambiguous, the system should prefer explicitness over clever guessing.
 
-### `PENDING_BRONZE`
+## Payload retention
 
-The evidence exists operationally but analytical synchronization is incomplete or needs replay.
+The Control Plane separates artifact registry metadata from retained payload bytes. This is important because “I remember that this artifact existed” and “I retain its exact binary payload” are different guarantees.
 
-### `SYNCED`
+The Wiki deliberately keeps that distinction visible so historical provenance is not accidentally oversold as universal immutable source archiving.
 
-The artifact has completed Bronze synchronization.
+## Savepoints and scoped atomicity
 
-Crucially, `SYNCED` is challengeable.
+Control Plane repository operations can use SQLite savepoints for nested/scoped atomic work. Savepoints improve local transactional behavior inside SQLite; they do not create atomicity across SQLite and DuckDB.
 
-If the analytical plane later loses required state, self-healing can move the artifact back to `PENDING_BRONZE`.
+This is a good example of why reliability vocabulary matters. A mechanism can be valuable without being magical.
 
-Operational memory can therefore challenge analytical memory.
+## Operational questions the Control Plane answers
 
----
+- What run is this?
+- What configuration/rules governed it?
+- Which artifact changed?
+- What path/hash was observed?
+- Was it synchronized to Bronze?
+- Was a rename detected?
+- Did a failure occur, and where?
+- Which simulation belonged to the run?
 
-## Run memory
-
-A pipeline execution is itself an entity.
-
-The Control Plane tracks a lifecycle such as:
-
-```text
-STARTED
-→ RUNNING
-→ COMMITTING
-→ SUCCESS
-```
-
-or:
-
-```text
-STARTED / RUNNING / COMMITTING
-→ FAILED
-```
-
-Abandoned in-progress runs can also be recovered as failed when a later execution starts.
-
-A crashed terminal should not erase the fact that a run happened.
-
----
-
-## Configuration provenance
-
-Operational settings and financial policy are captured by content identity.
-
-So a run can answer:
-
-> **Which configuration produced me?**
-
-That matters because two identical source datasets can produce different analytical meaning when financial policy changes.
-
----
-
-## Failure history and forensic history
-
-The system keeps two useful kinds of failure evidence.
-
-```text
-structured failure
-→ what failed?
-
-execution log
-→ what happened around it?
-```
-
-Per-ISIN worker context can flow into the same run-scoped forensic history, including stage/process/source-location context.
-
-The details live in `/docs`; the important mental model is that failure becomes durable evidence too.
-
----
-
-## Control Plane vs Meta
-
-DuckDB Meta is deliberately lean.
-
-It answers current analytical questions such as:
-
-```text
-Which files are represented now?
-How many rows were published?
-Which settings/rules are current?
-Which data contracts exist?
-```
-
-The Control Plane answers historical operational questions.
-
-```text
-Control Plane
-→ memory
-
-Meta
-→ current projection
-```
-
----
-
-## Why this matters at 1,600+ artifacts
-
-Without operational memory, every run would need to rediscover too much from physical files and analytical tables.
-
-With it, the system can reason about change.
-
-That is what turns:
-
-```text
-folder of financial files
-```
-
-into:
-
-```text
-managed evidence lifecycle
-```
-
----
-
-## The deeper design lesson
-
-The Control Plane is not interesting because it uses SQLite.
-
-It is interesting because it gives the system **memory about its own work**.
-
-Once the application can remember what it believes happened, it can also detect when reality disagrees.
-
-That is the foundation for self-healing and recovery.
-
----
+Those are operational questions. Keeping them out of the analytical model is what lets the warehouse remain focused on finance.
 
 ## Go deeper
 
-### Canonical docs
+- [Control Plane Artifact Lifecycle](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/control-plane-artifact-lifecycle.md)
+- [Control Plane Contracts](https://github.com/tks18/personal-finance-etl/blob/master/docs/reference/control-plane-data-contracts.md)
 
-- [System Architecture](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/system-architecture.md)
-- [Meta & Control Plane Contracts](https://github.com/tks18/personal-finance-etl/blob/master/docs/reference/meta-data-contracts.md)
-- [Reliability & Recovery](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/reliability-and-recovery.md)
+---
 
-### Continue the tour
+← [[Home]] · [[Next through the guided tour|_Sidebar]]
 
-[[05 · Financial Model →|05-Financial-Model]]
+---
 
-[[← 03 · Follow the Data|03-Follow-the-Data]]
+## Continue the journey
+
+← **Previous:** [03 · Follow the Data](03-Follow-the-Data) · **Next:** [13 · Evidence, Identity & Reconciliation](05-Evidence-Identity-and-Reconciliation) →

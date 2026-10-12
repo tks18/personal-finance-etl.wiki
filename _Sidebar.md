@@ -1,26 +1,28 @@
-## Personal Finance ETL
+# Personal Finance ETL
 
-**[[Home]]**
+### Start Here
+- [Home](Home)
+- [Why This Exists](01-Why-This-Exists)
 
-### Guided Tour
+### System Journey
+- [Architecture Tour](02-Architecture-Tour)
+- [Follow the Data](03-Follow-the-Data)
+- [Operational Truth](04-Operational-Truth)
+- [Evidence, Identity & Reconciliation](05-Evidence-Identity-and-Reconciliation)
 
-1. [[Why This Exists|01-Why-This-Exists]]
-2. [[Architecture Tour|02-Architecture-Tour]]
-3. [[Follow the Data|03-Follow-the-Data]]
-4. [[Operational Truth|04-Operational-Truth]]
-5. [[Financial Model|05-Financial-Model]]
-6. [[Investment Engine|06-Investment-Engine]]
-7. [[Cash Flow & Wealth|07-Cash-Flow-and-Wealth]]
-8. [[FIRE & Planning|08-FIRE-and-Planning]]
-9. [[Warehouse & Power BI|09-Warehouse-and-Power-BI]]
-10. [[Reliability & Recovery|10-Reliability-and-Recovery]]
-11. [[Engineering Decisions|11-Engineering-Decisions]]
-12. [[Project Journey & What's Next|12-Project-Journey-and-Whats-Next]]
+### Financial Engines
+- [Financial Model](06-Financial-Model)
+- [Investment Engine](07-Investment-Engine)
+- [Cash Flow & Wealth](08-Cash-Flow-and-Wealth)
+- [Tax Evidence & Planning](09-Tax-Evidence-and-Planning)
+- [FIRE & Planning](10-FIRE-and-Planning)
 
-### Canonical Docs
+### Engineering & Operations
+- [Warehouse & Power BI](11-Warehouse-and-Power-BI)
+- [Reliability & Recovery](12-Reliability-and-Recovery)
+- [Engineering Decisions](13-Engineering-Decisions)
+- [Configuration & Customization](14-Configuration-and-Customization)
+- [Running & Exploring](15-Running-and-Exploring)
 
-[Documentation Portal](https://github.com/tks18/personal-finance-etl/blob/master/docs/README.md)
-
-[Source Repository](https://github.com/tks18/personal-finance-etl)
-
-[PyPI](https://pypi.org/project/personal-finance-etl/)
+### Finale
+- [Project Journey & What's Next](16-Project-Journey-and-Whats-Next)
