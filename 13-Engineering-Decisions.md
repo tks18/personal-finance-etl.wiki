@@ -1,76 +1,192 @@
-# 11 · Engineering Decisions
+# 13 · Engineering Decisions
 
-The project contains a lot of machinery, but most of it follows a small set of recurring decisions: separate authorities, preserve evidence, make grain explicit, prefer deterministic reconstruction, and use different compute models for different workloads.
+Architecture becomes useful when the trade-offs are visible. Personal Finance ETL chooses local-first storage, separates operational and analytical truth, keeps Bronze persistent while rebuilding derived analytics, uses deterministic IDs, treats reconciliation as evidence, and keeps financial policy in validated configuration.
 
-## SQLite + DuckDB
+These choices are not universal best practices. They are decisions that fit the workload, financial risk, scale, and maintenance model of this system.
 
-SQLite is excellent for transactional operational history and small relational repositories. DuckDB is excellent for analytical scans and columnar publication. Asking either one to do both jobs would make the architecture simpler on a diagram and messier in practice.
+## The chapter in one picture
 
-## Incremental Bronze + rebuilt analytics
-
-Source synchronization is where repeated work is expensive and avoidable. Derived financial analytics are where stale incremental state can become dangerous.
-
-So the system incrementally synchronizes source-shaped Bronze while rebuilding Silver/Gold from complete state. It is a pragmatic trade: less clever incremental analytics, fewer classes of correctness bug.
-
-## Polars for vectorized work, state machines for stateful work
-
-Polars handles lazy/vectorized transformation well. FIFO is inherently stateful. Monte Carlo is numerical. The project does not force one abstraction to win every argument.
-
-```text
-vectorized tables → Polars
-ordered lot state → Python state machine
-stochastic arrays → NumPy / Numba
+```mermaid
+flowchart TD
+    WORK["Workload reality"] --> DEC["Architectural decision"]
+    DEC --> BENEFIT["Benefit"]
+    DEC --> COST["Accepted cost"]
+    BENEFIT --> REVIEW["Keep while trade-off holds"]
+    COST --> REVIEW
 ```
 
-## Financial policy in configuration
+## Local-first by design
 
-Classification rules, tax parameters, portfolio assumptions and FIRE behavior belong in validated configuration when they are policy rather than code-path differences.
+**Local-first by design** is easiest to understand as part of the wider engineering decisions story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-That keeps financial meaning inspectable and snapshot-able.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-## Evidence before prediction
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-Tax and FIRE are deliberately downstream. The project does not start with forecasting and then backfill accounting later. Reconciled state comes first; planning consumes it.
+## SQLite plus DuckDB
 
-## Scope discipline
+**SQLite plus DuckDB** is easiest to understand as part of the wider engineering decisions story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-The project is not trying to become a brokerage, universal tax engine, ERP, multi-tenant SaaS, or generic data platform. A personal system can be sophisticated without developing an identity crisis.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-## Decision: preserve source evidence separately from analytics
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-Derived tables are disposable in principle because they can be rebuilt. Source evidence and operational provenance are not disposable in the same way. That difference justifies separate persistence and retention semantics.
+## Incremental Bronze, rebuilt analytics
 
-## Decision: explicit identities over row-order convenience
+**Incremental Bronze, rebuilt analytics** is easiest to understand as part of the wider engineering decisions story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-Row order is not a financial identity. Deterministic IDs make facts stable across rebuilds and allow downstream events to reference upstream meaning.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-## Decision: reconciliation is visible
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-When observed and reconstructed state disagree, the system records the correction path. It does not quietly rewrite history so every downstream table looks clean.
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **incremental bronze, rebuilt analytics** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
 
-## Decision: compute only useful complexity
+```mermaid
+flowchart LR
+    SQLITE["SQLite"] --> OP["Operational truth"]
+    DUCK["DuckDB"] --> AN["Analytical state"]
+    POLARS["Polars"] --> VEC["Vectorized transforms"]
+    FIFO["Stateful Python"] --> LOT["Lot reconstruction"]
+    NUMBA["Numba"] --> MC["Simulation"]
+```
 
-The project has removed metrics that did not support real decisions. Sophistication is not measured by the number of ratios in the warehouse.
+## Deterministic identities
 
-## Decision: documentation is part of the product
+**Deterministic identities** is easiest to understand as part of the wider engineering decisions story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-The same Markdown knowledge base is packaged for repository, CLI and desktop use through a manifest-driven renderer. That choice reflects a broader principle: operational knowledge should travel with the software, not live only in the maintainer's memory.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-## Decision: maturity can mean fewer features
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-The current roadmap prioritizes QA, documentation, correctness and maintainability. Feature velocity is not the only signal that a project is alive. Sometimes the adult phase of software is learning to stop adding furniture to a room that already has nowhere to walk.
+## Explicit reconciliation
 
-## Go deeper
+**Explicit reconciliation** is easiest to understand as part of the wider engineering decisions story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-- [Design Decisions](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/design-decisions.md)
-- [Project Story](https://github.com/tks18/personal-finance-etl/blob/master/docs/about/project.md)
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
----
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-← [[Home]] · [[Next through the guided tour|_Sidebar]]
+## Configuration-driven semantics
 
----
+**Configuration-driven semantics** is easiest to understand as part of the wider engineering decisions story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **configuration-driven semantics** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+
+## Different compute models
+
+**Different compute models** is easiest to understand as part of the wider engineering decisions story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## Selective Gold
+
+**Selective Gold** is easiest to understand as part of the wider engineering decisions story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## No distributed transaction coordinator
+
+**No distributed transaction coordinator** is easiest to understand as part of the wider engineering decisions story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **no distributed transaction coordinator** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+
+## Trade-offs that keep complexity honest
+
+**Trade-offs that keep complexity honest** is easiest to understand as part of the wider engineering decisions story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## Why SQLite and DuckDB both exist
+
+Using two databases increases operational complexity, so the choice needs to earn its keep.
+
+SQLite is excellent for transactional operational metadata, retained payload relationships, run history, and provenance. DuckDB is excellent for analytical scans, columnar financial state, and BI consumption.
+
+One engine could theoretically do both jobs. The split keeps ownership clearer.
+
+## Why Silver and Gold rebuild
+
+Incrementally mutating every downstream analytical dependency would require more stateful correctness machinery. At the current workload, rebuilding derived layers from complete Bronze state is simpler and more deterministic.
+
+The accepted cost is recomputation.
+
+## Why reconciliation is explicit
+
+The system prefers recording disagreement to silently “fixing” it. That choice creates more data, more concepts, and more documentation. It also preserves the audit story.
+
+## Why the project does not chase every metric
+
+Risk metrics and analytical nodes that no longer supported decisions were removed. The design principle is:
+
+> Compute richly when useful. Publish selectively. Delete complexity that has lost its job.
+
+## Why local-first remains a boundary
+
+Personal financial evidence is sensitive, the workload is comfortably local, and the application does not need cloud infrastructure to prove architectural seriousness.
+
+Local-first is a product and privacy decision, not an inability to deploy elsewhere.
+
+## Why not generalize everything
+
+The project prefers abstractions extracted from working behavior. A universal broker framework designed before a second genuinely different broker appears would mostly be speculation with interfaces.
+
+## A worked mental model
+
+When reading this part of the system, follow the same sequence every time:
+
+1. **Start with evidence.** Identify what was directly observed or configured.
+2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
+3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
+4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
+5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
+6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
+
+That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
+
+## Common misconceptions
+
+- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
+- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
+- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
+- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
+- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
+
+## Where the abstraction stops
+
+This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
+
+## Go deeper in `/docs`
+
+- [Design Decisions](../docs/architecture/design-decisions.md)
+- [Development Guide](../docs/developer/development-guide.md)
 
 ## Continue the journey
 
-← **Previous:** [10 · Reliability & Recovery](12-Reliability-and-Recovery) · **Next:** [15 · Configuration & Customization](14-Configuration-and-Customization) →
+← **Previous:** [12 · Reliability & Recovery](12-Reliability-and-Recovery)
+**Next:** [14 · Configuration & Customization](14-Configuration-and-Customization) →

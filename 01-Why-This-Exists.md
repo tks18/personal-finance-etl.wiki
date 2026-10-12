@@ -1,150 +1,160 @@
 # 01 · Why This Exists
 
-Personal Finance ETL started with a very ordinary frustration: financial information existed everywhere, but a trustworthy financial state existed nowhere.
+Personal Finance ETL started with a deceptively ordinary question: **where exactly do I stand financially?** The difficult part was never summing transactions. It was deciding which evidence to trust, preserving enough history to explain the answer later, and connecting household cash flow, investments, tax state, and long-horizon planning without allowing each subsystem to invent its own version of reality.
 
-A bank ledger knew cash movement. A broker knew positions. Market files knew prices. A spreadsheet knew classifications. None of them knew the whole story, and none of them could explain how their numbers reconciled with the others.
+This chapter explains why the system grew from a local ETL workflow into a financial evidence and decision-support platform. It is the conceptual starting point for the Wiki: not a release history, not a feature checklist, but the chain of problems that forced the architecture to become more rigorous.
 
-## The question became a system
+## The chapter in one picture
 
 ```mermaid
 flowchart TD
-    A["Where do I stand financially?"] --> B["What actually happened?"]
-    B --> C["What does it mean financially?"]
-    C --> D["Can I reconcile it?"]
-    D --> E["What is the current economic state?"]
-    E --> F["What decisions does that state support?"]
+    Q["Where do I stand financially?"] --> E["Can I trust the evidence?"]
+    E --> R["Can I reconcile the state?"]
+    R --> V["Can I value it economically?"]
+    V --> D["Can it support decisions?"]
+    D --> P["Can I explain the answer later?"]
 ```
 
-Each new question demanded a stronger layer of engineering. The project grew because the previous answer stopped being sufficient, not because the roadmap needed more boxes.
+## The question became a system
 
-## Why spreadsheets stopped being enough
+**The question became a system** is easiest to understand as part of the wider why this exists story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-Spreadsheets remain useful for inspection and ad-hoc analysis, but they become fragile when the job requires all of the following at once:
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-- repeatable ingestion across a growing history of files,
-- stable identities across reruns,
-- explicit financial grain,
-- historical market and FX alignment,
-- FIFO state across purchases and sales,
-- reconciliation against independent broker truth,
-- reproducible tax evidence,
-- failure recovery,
-- and consistent BI outputs.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-At that point the problem is no longer “calculate a number.” It is “maintain a financial state whose lineage can be explained.”
+## Why spreadsheets and dashboards were not enough
+
+**Why spreadsheets and dashboards were not enough** is easiest to understand as part of the wider why this exists story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## Evidence before analytics
+
+**Evidence before analytics** is easiest to understand as part of the wider why this exists story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **evidence before analytics** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+
+```mermaid
+flowchart LR
+    FILES["Fragmented Evidence"] --> MODEL["Canonical Financial Model"]
+    MODEL --> STATE["Reconstructed State"]
+    STATE --> DEC["Decision Support"]
+    DEC --> AUDIT["Provenance / Replay"]
+```
 
 ## Why local-first matters
 
-The data is personal, detailed, and long-lived. The workload does not require a cloud platform to feel important.
+**Why local-first matters** is easiest to understand as part of the wider why this exists story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-Local-first therefore became a design constraint rather than a deployment limitation:
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-```text
-personal financial evidence
-        ↓
-local SQLite + DuckDB
-        ↓
-local transformation / analytics
-        ↓
-Power BI + CLI + Desktop
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## What the platform now connects
+
+**What the platform now connects** is easiest to understand as part of the wider why this exists story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## The mental model to carry forward
+
+**The mental model to carry forward** is easiest to understand as part of the wider why this exists story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **the mental model to carry forward** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+
+## From a finance question to an evidence problem
+
+A personal-finance dashboard can answer *what is the balance today?* long before it can answer *why is that the balance, what evidence supports it, and can the same answer be reconstructed next month?* That difference drove most of the project's evolution.
+
+Consider a simple investment balance. A displayed market value can depend on purchase history, sale history, current quantity, market price, currency translation, broker reconciliation, tax state, and the date at which each observation was valid. The arithmetic is easy. The provenance is the hard part.
+
+```mermaid
+flowchart LR
+    TX["Transactions"] --> HOLD["Holdings"]
+    PX["Market prices"] --> VAL["Valuation"]
+    HOLD --> VAL
+    FX["FX evidence"] --> VAL
+    BROKER["Broker state"] --> RECON["Reconciliation"]
+    HOLD --> RECON
+    RECON --> VAL
+    VAL --> DEC["Decision"]
 ```
 
-The system can still use sophisticated engineering patterns without outsourcing custody of the underlying financial history.
+This is why the system treats financial evidence as something to preserve rather than something to immediately flatten into a report.
 
-## The architecture grew from real pressure
+## Why one spreadsheet eventually stops being enough
 
-Several design choices make more sense when viewed as responses to real pressure:
+Spreadsheets are excellent tools, but a growing evidence history creates several questions that are awkward to answer through workbook convention alone:
 
-| Pressure | Architectural response |
+| Question | Why it matters |
 | --- | --- |
-| Source history keeps growing | Content-aware discovery + persistent Bronze |
-| Reruns need continuity | Deterministic identities |
-| Files move or change | Artifact lifecycle + events |
-| Broker history is incomplete | Reconstruction + reconciliation |
-| Analytics should be rebuildable | Full Silver/Gold publication |
-| Financial policy changes | Pydantic FinancialRules + snapshots |
-| Forecasts are stochastic | Seeded simulation + provenance |
-| Two databases form one application state | Coordinated backup/restore |
+| Has this source already been processed? | Re-reading all history wastes time and obscures what changed. |
+| Did a file move or did the evidence change? | Path and identity are different concepts. |
+| Which transaction created this realized gain? | Tax and performance require lineage. |
+| Why does broker quantity disagree with reconstructed quantity? | Disagreement should become evidence, not silent correction. |
+| Which rules produced this result? | Configuration changes financial meaning. |
+| Can the current warehouse be rebuilt? | Derived state should not become irreplaceable truth. |
 
-This is why the system looks “too sophisticated” for personal finance until the requirements are viewed together. Then most of the machinery stops looking ornamental.
+The application grew by answering those questions one at a time.
 
-## The project is a vertical system
+## What “personal” changes, and what it does not
 
-Personal Finance ETL is intentionally opinionated around one real financial environment. It is not pretending to be a universal accounting platform, tax product, broker, or SaaS.
+The workload is personal, but the engineering problems are not toy problems. Personal data increases the incentive to remain local and private. It does not remove the need for contracts, transactions, lineage, deterministic identities, reconciliation, recovery, or testing.
 
-That vertical focus made it possible to solve deeper problems: precise reconciliation, jurisdiction-aware holding periods, source-specific reconstruction, multi-currency attribution, and a FIRE model connected to actual financial state.
+The useful constraint is that the system can optimize for one real financial environment rather than pretending to be a universal fintech platform. That keeps abstractions tied to observed variation.
 
-Generalization comes from working behavior. Architecture cosplay is expensive enough without paying interest on abstractions nobody needed.
+> The project is sophisticated because the financial questions became sophisticated, not because a personal project needed an enterprise costume.
 
-## The five pressures that shaped the project
+## A worked mental model
 
-### 1. Evidence fragmentation
+When reading this part of the system, follow the same sequence every time:
 
-The source systems disagree about vocabulary, grain, history and even what counts as a transaction. A bank statement is optimized for banking. A broker export is optimized for brokerage operations. A market-data file is optimized for prices. None of those formats is a financial model.
+1. **Start with evidence.** Identify what was directly observed or configured.
+2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
+3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
+4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
+5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
+6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
 
-The first architectural job is therefore translation without losing evidence. Source-specific mess belongs near ingestion; canonical financial meaning belongs downstream.
+That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
 
-### 2. History keeps growing
+## Common misconceptions
 
-A daily snapshot process creates a different engineering problem from a one-time import. Re-reading the entire source history on every run wastes work and makes it harder to explain what changed.
+- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
+- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
+- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
+- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
+- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
 
-That pressure produced content-aware discovery, persistent Bronze state, synchronization status, and a Control Plane that remembers artifact history.
+## Where the abstraction stops
 
-### 3. Financial state is stateful
+This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
 
-Investment accounting cannot always be reduced to independent rows. FIFO lots depend on prior purchases and prior disposals. Reconciliation affects future lot state. Cash closing balances depend on prior balances and flows.
+## Go deeper in `/docs`
 
-The project therefore uses vectorized dataframes where the problem is tabular and explicit state machines where history matters.
-
-### 4. Independent truth can disagree
-
-A reconstructed portfolio may disagree with a broker observation. Calculated closing cash may disagree with actual cash. Those disagreements are valuable signals.
-
-The system treats reconciliation gaps as first-class information rather than smoothing them away for presentation.
-
-### 5. Decisions need different views of the same truth
-
-A canonical fact table is not always the best BI table. A tax reviewer, a portfolio dashboard and a FIRE model ask different questions. Gold therefore reshapes canonical state into decision-facing grains while leaving the deeper Silver state available.
-
-## What “production” means in a personal project
-
-Production does not require millions of users. It means the system is relied upon, the data matters, failures have consequences, and reruns must be explainable.
-
-For this project that means:
-
-- real personal financial evidence rather than toy fixtures,
-- a growing artifact history,
-- repeatable month-end and investment workflows,
-- recovery when runs fail,
-- stable analytical contracts for Power BI,
-- and enough provenance to explain why a number changed.
-
-That is why reliability work belongs here even though there is one primary user. The financial state still deserves engineering discipline.
-
-## What success looks like
-
-The goal is not maximum feature count. A successful run should leave the system in a state where:
-
-1. source changes are known,
-2. canonical facts are rebuilt coherently,
-3. reconstructed state can be explained,
-4. disagreements remain visible,
-5. decision outputs are internally consistent,
-6. operational history records what happened,
-7. the whole database pair can be recovered.
-
-That definition is much closer to financial control than to a conventional hobby ETL demo.
-
-## Go deeper
-
-- [Project story](https://github.com/tks18/personal-finance-etl/blob/master/docs/about/project.md)
-- [System Architecture](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/system-architecture.md)
-
----
-
-← [[Home]] · [[Next through the guided tour|_Sidebar]]
-
----
+- [Project](../docs/about/project.md)
+- [System Architecture](../docs/architecture/system-architecture.md)
 
 ## Continue the journey
 

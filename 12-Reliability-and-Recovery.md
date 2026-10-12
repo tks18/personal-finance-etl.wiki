@@ -1,216 +1,243 @@
-# 10 · Reliability & Recovery
+# 12 · Reliability & Recovery
 
-Reliability in Personal Finance ETL does not mean:
+Reliability is not one `try/except` around the pipeline. It spans transactions, savepoints, stale-run recovery, Bronze healing, failure persistence, process isolation, file locking, snapshot creation, restore validation, and coordinated recovery across SQLite and DuckDB.
 
-> **Nothing ever fails.**
+The design is pragmatic rather than magical: the two databases are coordinated, not distributed-ACID. Where a failure window exists, the architecture documents it and provides convergence behavior.
 
-It means:
+## The chapter in one picture
 
-> **Failure becomes visible, partial success does not masquerade as complete financial truth, and recovery has a deterministic path.**
-
----
-
-## A run has a lifecycle
-
-The Control Plane creates run state before the analytical work begins.
-
-Conceptually:
-
-```text
-STARTED
-→ RUNNING
-→ COMMITTING
-→ SUCCESS
+```mermaid
+sequenceDiagram
+    participant P as Pipeline
+    participant D as DuckDB
+    participant S as SQLite
+    P->>D: BEGIN
+    P->>S: BEGIN
+    P->>D: analytical work
+    P->>S: provenance work
+    P->>D: COMMIT
+    P->>S: COMMIT
+    Note over D,S: coordinated, not distributed ACID
 ```
 
-If something fails, the run becomes durable failure history instead of disappearing with the terminal session.
+## Failure is part of the model
 
-Abandoned in-progress runs can also be recognized and closed as failed later.
+**Failure is part of the model** is easiest to understand as part of the wider reliability & recovery story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
----
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-## Partial investment output is not success
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-Per-ISIN investment work can execute independently.
+Reliability therefore focuses on **convergence and explainability** as much as rollback. SQLite and DuckDB can each provide local transactions, but there is no distributed coordinator spanning them. The architecture documents that boundary and uses idempotency, healing, and recovery procedures instead of pretending the failure window disappeared.
 
-But the financial result is one portfolio.
+## Transactions and savepoints
 
-So:
+**Transactions and savepoints** is easiest to understand as part of the wider reliability & recovery story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-```text
-19 successful instruments
-+
-1 failed instrument
-≠
-successful portfolio
-```
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-The failed worker propagates its error and the analytical stage fails.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-That protects completeness.
+Reliability therefore focuses on **convergence and explainability** as much as rollback. SQLite and DuckDB can each provide local transactions, but there is no distributed coordinator spanning them. The architecture documents that boundary and uses idempotency, healing, and recovery procedures instead of pretending the failure window disappeared.
 
----
+## The cross-database commit window
 
-## Failure has two memories
+**The cross-database commit window** is easiest to understand as part of the wider reliability & recovery story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-```text
-structured failure
-→ what failed?
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-forensic execution log
-→ what happened around it?
-```
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-The run-scoped log can include stage, ISIN, process and source-location context.
+Reliability therefore focuses on **convergence and explainability** as much as rollback. SQLite and DuckDB can each provide local transactions, but there is no distributed coordinator spanning them. The architecture documents that boundary and uses idempotency, healing, and recovery procedures instead of pretending the failure window disappeared.
 
-This makes debugging possible even after the original process is gone.
-
----
-
-## Recovery layer 1 · replay analytical drift
-
-Suppose operational memory says an artifact synchronized successfully, but required Bronze state later disappears.
-
-The system can challenge its own assumption:
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **the cross-database commit window** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
 
 ```mermaid
 flowchart LR
-    S["SYNCED"] --> C{"Analytical state healthy?"}
-    C -->|"Yes"| K["Keep state"]
-    C -->|"No"| P["PENDING_BRONZE"]
-    P --> N["Normal ingestion path"]
-    N --> S
+    BAD["Control Plane says SYNCED"] --> CHECK["Validate DuckDB"]
+    CHECK -->|"healthy"| KEEP["Keep state"]
+    CHECK -->|"missing / inconsistent"| PEND["Pending Bronze"]
+    PEND --> REPLAY["Normal replay"]
 ```
 
-This is a powerful design property.
+## Stale-run recovery
 
-Recovery does not need a separate mini-ETL.
+**Stale-run recovery** is easiest to understand as part of the wider reliability & recovery story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-It reuses normal production semantics.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
----
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-## Recovery layer 2 · deterministic rebuild
+Reliability therefore focuses on **convergence and explainability** as much as rollback. SQLite and DuckDB can each provide local transactions, but there is no distributed coordinator spanning them. The architecture documents that boundary and uses idempotency, healing, and recovery procedures instead of pretending the failure window disappeared.
 
-Silver and Gold are rebuilt from complete Bronze state.
+## Bronze healing
 
-That means downstream analytical state is intentionally disposable.
+**Bronze healing** is easiest to understand as part of the wider reliability & recovery story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-```text
-durable evidence
-+
-persistent Bronze
-        ↓
-rebuild
-        ↓
-Silver / Gold
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+Reliability therefore focuses on **convergence and explainability** as much as rollback. SQLite and DuckDB can each provide local transactions, but there is no distributed coordinator spanning them. The architecture documents that boundary and uses idempotency, healing, and recovery procedures instead of pretending the failure window disappeared.
+
+## Worker failures
+
+**Worker failures** is easiest to understand as part of the wider reliability & recovery story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+Reliability therefore focuses on **convergence and explainability** as much as rollback. SQLite and DuckDB can each provide local transactions, but there is no distributed coordinator spanning them. The architecture documents that boundary and uses idempotency, healing, and recovery procedures instead of pretending the failure window disappeared.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **worker failures** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+
+## Observability
+
+**Observability** is easiest to understand as part of the wider reliability & recovery story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+Reliability therefore focuses on **convergence and explainability** as much as rollback. SQLite and DuckDB can each provide local transactions, but there is no distributed coordinator spanning them. The architecture documents that boundary and uses idempotency, healing, and recovery procedures instead of pretending the failure window disappeared.
+
+```mermaid
+flowchart TD
+    SNAP["Snapshot request"] --> LOCK["Acquire lock"]
+    LOCK --> CK["Checkpoint + SQLite backup"]
+    CK --> ZIP["Validated archive"]
+    ZIP --> REST["Restore staging"]
+    REST --> SWAP["All-new or all-old replacement"]
 ```
 
-The architecture spends durability where replay would be expensive or impossible and uses reconstruction where determinism is cheaper.
+## Snapshots
 
----
+**Snapshots** is easiest to understand as part of the wider reliability & recovery story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-## Recovery layer 3 · coordinated Snapshot / Restore
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-v6.5.3 treats SQLite and DuckDB as one logical recovery unit.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-```text
-SQLite Control Plane
-+
-DuckDB Warehouse
-        ↓
-one coordinated snapshot
-```
+Reliability therefore focuses on **convergence and explainability** as much as rollback. SQLite and DuckDB can each provide local transactions, but there is no distributed coordinator spanning them. The architecture documents that boundary and uses idempotency, healing, and recovery procedures instead of pretending the failure window disappeared.
 
-Restore validates the archive before replacing production state.
+## Restore validation
 
-The user-facing invariant is:
+**Restore validation** is easiest to understand as part of the wider reliability & recovery story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-```text
-success
-→ complete restored pair
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-failure
-→ complete previous pair
-```
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-The detailed WAL/sidecar/backup mechanics live in the technical docs.
+Reliability therefore focuses on **convergence and explainability** as much as rollback. SQLite and DuckDB can each provide local transactions, but there is no distributed coordinator spanning them. The architecture documents that boundary and uses idempotency, healing, and recovery procedures instead of pretending the failure window disappeared.
 
-The important idea is that recovery should not leave operational truth from one generation beside analytical state from another.
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **restore validation** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
 
----
+## Rollback
 
-## Financial reconciliation is also reliability
+**Rollback** is easiest to understand as part of the wider reliability & recovery story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-Not every failure throws an exception.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-Some failures look like plausible numbers.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-That is why financial identities matter:
+Reliability therefore focuses on **convergence and explainability** as much as rollback. SQLite and DuckDB can each provide local transactions, but there is no distributed coordinator spanning them. The architecture documents that boundary and uses idempotency, healing, and recovery procedures instead of pretending the failure window disappeared.
 
-```text
-reconstructed investment state
-↔ broker state
+## Guarantees and non-guarantees
 
-modelled cash
-↔ observed cash
-```
+**Guarantees and non-guarantees** is easiest to understand as part of the wider reliability & recovery story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-A technically successful pipeline can still reveal a financial discrepancy.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-Reliability therefore includes both software correctness and financial reconciliation.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
----
+Reliability therefore focuses on **convergence and explainability** as much as rollback. SQLite and DuckDB can each provide local transactions, but there is no distributed coordinator spanning them. The architecture documents that boundary and uses idempotency, healing, and recovery procedures instead of pretending the failure window disappeared.
 
-## Configuration provenance helps diagnosis
+## The cross-database failure window
 
-When a result changes, the question is not only:
+The pipeline begins transactions in DuckDB and SQLite, but commits DuckDB first and SQLite second.
 
-> Did the source change?
+If SQLite commit fails after DuckDB has committed, there is a temporary divergence.
 
-It may also be:
+The architecture does not call that distributed atomicity. Instead, the next run can use idempotency and Bronze healing to converge state.
 
-> Did the financial policy change?
+That is a more modest guarantee, and therefore a more useful one.
 
-Content-addressed configuration snapshots make that distinction inspectable.
+## Stale runs
 
----
+A process can die while a run is `STARTED`, `RUNNING`, or `COMMITTING`. Stale-run recovery ensures that historical run state does not remain indefinitely ambiguous.
 
-## What recovery does not promise
+## Worker failures must reach the orchestrator
 
-The architecture does not claim:
+Per-instrument processing can run in parallel, but a failed worker cannot simply disappear while the portfolio publishes “success.” Failures propagate and are persisted with context.
 
-```text
-distributed atomicity
-immutable historical replay across arbitrary future code
-zero operational failure
-perfect source evidence
-```
+## Snapshot is a coordinated recovery unit
 
-It provides a strong local recovery model appropriate to the application.
+SQLite and DuckDB are backed up together because restoring only one can create an incoherent application state.
 
-That is enough.
+The backup path includes:
 
----
+- production locking,
+- DuckDB checkpointing,
+- SQLite backup API,
+- archive validation,
+- atomic archive publication.
 
-## The deeper idea
+## Restore distrusts the archive first
 
-> **The best recovery path is often the normal path made deterministic and replayable.**
+Before production files are replaced, restore checks archive structure and database validity. Unexpected files, traversal paths, corruption, and invalid databases are rejected.
 
-That principle explains `PENDING_BRONZE`, rebuilt analytical layers and much of the system's idempotency.
+> Recovery tooling handles some of the most sensitive files in the application, so “it's just a ZIP” is not a security model.
 
----
+## All-new or all-old
 
-## Go deeper
+During restore, the current pair is preserved until the new pair is installed. If installation fails, partial restored state is removed and the previous pair is restored.
 
-### Canonical docs
+This is application-level recovery engineering, not a claim of filesystem magic.
 
-- [Reliability & Recovery](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/reliability-and-recovery.md)
-- [Meta & Control Plane Contracts](https://github.com/tks18/personal-finance-etl/blob/master/docs/reference/meta-data-contracts.md)
-- [Data Lifecycle](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/data-lifecycle.md)
+## A worked mental model
 
-### Continue the tour
+When reading this part of the system, follow the same sequence every time:
 
-[[11 · Engineering Decisions →|11-Engineering-Decisions]]
+1. **Start with evidence.** Identify what was directly observed or configured.
+2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
+3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
+4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
+5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
+6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
 
-[[← 09 · Warehouse & Power BI|09-Warehouse-and-Power-BI]]
+That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
+
+## Common misconceptions
+
+- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
+- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
+- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
+- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
+- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
+
+## Where the abstraction stops
+
+This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
+
+## Go deeper in `/docs`
+
+- [Reliability And Recovery](../docs/architecture/reliability-and-recovery.md)
+- [Backup And Restore](../docs/architecture/backup-and-restore.md)
+
+## Continue the journey
+
+← **Previous:** [11 · Warehouse & Power BI](11-Warehouse-and-Power-BI)
+**Next:** [13 · Engineering Decisions](13-Engineering-Decisions) →

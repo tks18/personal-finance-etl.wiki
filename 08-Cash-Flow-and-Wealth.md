@@ -1,88 +1,201 @@
-# 07 · Cash Flow & Wealth
+# 08 · Cash Flow & Wealth
 
-Household wealth is not just the sum of account balances. The system separates cash movement, book-state accounting, market valuation, tax exposure, and organic versus savings-driven growth so the wealth story remains explainable.
+Household finance and investment finance meet in wealth, but they do not start from the same kind of evidence. The household ledger reconstructs money movement and book state; the investment engine contributes market-valued and after-tax state.
 
-## Cash movement
+This chapter explains how income, expenses, transfers, opening balances, cash pools, assets, liabilities, investment value, and reconciliation combine into a financial state that can actually explain month-end movement.
 
-Income, expense and transfer classifications drive the household ledger. Configured cash pools anchor actual cash state, allowing the system to reconcile calculated movement against closing cash.
-
-```mermaid
-flowchart TD
-    OPEN["Opening cash"] --> CALC["Calculated closing cash"]
-    OP["Operating activity"] --> CALC
-    INV["Investing activity"] --> CALC
-    FIN["Financing activity"] --> CALC
-    TR["Transfer treatment"] --> CALC
-    ACT["Actual closing cash"] --> GAP["Unreconciled difference"]
-    CALC --> GAP
-```
-
-A non-zero gap is kept visible. A prettier dashboard is not a valid reconciliation method.
-
-## Book state versus market state
-
-Household ledger activity reconstructs book-state balances. Investment analytics inject current market state later. This separation prevents unrealized market movements from being mistaken for cash income or household savings.
-
-## Savings and organic growth
-
-The model distinguishes wealth added by saving from wealth created by market/economic movement. That distinction is important for evaluating behavior versus asset performance.
-
-A month with strong portfolio appreciation and poor savings should not be narrated the same way as a month with disciplined savings and flat markets.
-
-## Liquidity and runway
-
-Liquidity metrics use configured cash pools and trailing spending behavior. They are decision metrics, not merely account balances: how long can the current liquid state support the household under different assumptions?
-
-## Wealth is downstream of multiple authorities
+## The chapter in one picture
 
 ```mermaid
 flowchart LR
-    HH["Household ledger"] --> W["Wealth state"]
-    Q["Investment Quant"] --> W
-    T["Tax evidence"] --> W
-    R["FinancialRules"] --> W
-    W --> G["Gold wealth / cashflow / planning marts"]
+    OPEN["Opening Balance"] --> LED["Household Ledger"]
+    INC["Income"] --> LED
+    EXP["Expenses"] --> LED
+    TR["Transfers"] --> LED
+    LED --> CASH["Cash state"]
+    LED --> BOOK["Book wealth"]
 ```
 
-This is why the project is one connected system rather than separate “budget” and “portfolio” applications.
+## Household ledger
 
-## A month can look good for the wrong reason
+**Household ledger** is easiest to understand as part of the wider cash flow & wealth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-Imagine net worth rises sharply because markets rally while household spending exceeds income. A single “wealth change” number hides two very different stories.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-The model therefore separates savings-driven growth from organic/market growth where possible. Behavioral cashflow and investment performance can then be evaluated independently before being recombined into total wealth.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-## Cash and non-cash economics
+## Cash versus non-cash
 
-Not every expense or income classification necessarily changes cash in the same way. FinancialRules can identify cash pools and non-cash semantics so cashflow reconciliation reflects the actual movement of liquid accounts.
+**Cash versus non-cash** is easiest to understand as part of the wider cash flow & wealth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-## Closing cash is an independent challenge
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-Calculated cash is useful. Actual closing cash is more useful when it can challenge the calculation.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-If the two disagree, the system exposes the difference rather than silently forcing balance. That turns cashflow reporting into a control mechanism instead of a categorization report.
+## Transfers and cash pools
 
-## Wealth feeds planning only after valuation
+**Transfers and cash pools** is easiest to understand as part of the wider cash flow & wealth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-Book-state household balances are not enough for planning when investments have market values and tax exposure. Wealth therefore integrates Quant market state before FIRE consumes the result.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-This ordering keeps planning connected to economic state rather than ledger cost alone.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-## Decision outputs
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **transfers and cash pools** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
 
-The Gold layer can present monthly core facts, asset breakdowns, income/expense breakdowns, efficiency/activity measures, budget variance and FIRE analytics. Those are different views over the same reconciled household/investment model.
+```mermaid
+flowchart TD
+    BOOK["Book Wealth"] --> MARKET["Market Wealth"]
+    INV["Investment Market State"] --> MARKET
+    MARKET --> AFTER["After-Tax Wealth"]
+    TAX["Tax exposure"] --> AFTER
+    AFTER --> FIRE["Planning / FIRE"]
+```
 
-## Go deeper
+## Book wealth
 
-- [Cashflow & Wealth](https://github.com/tks18/personal-finance-etl/blob/master/docs/finance/cashflow-and-wealth.md)
-- [Metrics & Methodology](https://github.com/tks18/personal-finance-etl/blob/master/docs/finance/metrics-and-methodology.md)
+**Book wealth** is easiest to understand as part of the wider cash flow & wealth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
----
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-← [[Home]] · [[Next through the guided tour|_Sidebar]]
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
----
+## Market wealth
+
+**Market wealth** is easiest to understand as part of the wider cash flow & wealth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## After-tax wealth
+
+**After-tax wealth** is easiest to understand as part of the wider cash flow & wealth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **after-tax wealth** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+
+## Cash-flow reconciliation
+
+**Cash-flow reconciliation** is easiest to understand as part of the wider cash flow & wealth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## Savings versus organic growth
+
+**Savings versus organic growth** is easiest to understand as part of the wider cash flow & wealth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## Month-end mental model
+
+**Month-end mental model** is easiest to understand as part of the wider cash flow & wealth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **month-end mental model** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+
+## Why wealth is downstream
+
+**Why wealth is downstream** is easiest to understand as part of the wider cash flow & wealth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## A month-end bridge
+
+A useful household-finance question is not only *what is my closing cash?* but:
+
+```text
+Opening cash
++ operating movement
++ investing movement
++ financing movement
++ transfer treatment
+= calculated closing cash
+```
+
+Then the model compares calculated closing cash with observed closing cash.
+
+A residual is not an inconvenience to hide. It is a signal that some evidence, classification, or opening state needs attention.
+
+## Savings and organic growth
+
+Wealth can increase because new money was saved or because existing assets appreciated. Those are economically different drivers.
+
+```mermaid
+flowchart LR
+    START["Opening wealth"] --> END["Closing wealth"]
+    SAVE["Net savings"] --> END
+    MKT["Market / organic growth"] --> END
+```
+
+Separating them makes performance and behavior easier to interpret.
+
+## Investment state joins household state late
+
+Household transactions do not need to carry full market valuation logic. The investment engine computes investment state, then `NetWorthBuilder` can incorporate market-valued investment wealth.
+
+This boundary prevents the household ledger from becoming an accidental portfolio engine.
+
+## Liquidity is not total wealth
+
+A household can be wealthy and illiquid. Cash pools and liquid assets answer a different planning question from total net worth.
+
+That distinction matters for emergency-fund coverage, runway, and FIRE stress behavior.
+
+## A worked mental model
+
+When reading this part of the system, follow the same sequence every time:
+
+1. **Start with evidence.** Identify what was directly observed or configured.
+2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
+3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
+4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
+5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
+6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
+
+That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
+
+## Common misconceptions
+
+- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
+- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
+- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
+- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
+- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
+
+## Where the abstraction stops
+
+This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
+
+## Go deeper in `/docs`
+
+- [Cashflow And Wealth](../docs/finance/cashflow-and-wealth.md)
+- [Metrics And Methodology](../docs/finance/metrics-and-methodology.md)
 
 ## Continue the journey
 
-← **Previous:** [06 · Investment Engine](07-Investment-Engine) · **Next:** [14 · Tax Evidence & Planning](09-Tax-Evidence-and-Planning) →
+← **Previous:** [07 · Investment Engine](07-Investment-Engine)
+**Next:** [09 · Tax Evidence & Planning](09-Tax-Evidence-and-Planning) →

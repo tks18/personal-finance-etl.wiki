@@ -1,80 +1,220 @@
-# 14 · Tax Evidence & Planning
+# 09 · Tax Evidence & Planning
 
-The Tax Engine is deliberately evidence-first. It does not independently reconstruct investment gains, and it does not pretend to be a complete statutory filing engine. Its job is to normalize tax-relevant evidence and produce useful indicative views without hiding uncertainty.
+The Tax Engine deliberately does **less** than a statutory filing engine and does that smaller job clearly. Household income evidence and Quant realized investment evidence are normalized into canonical tax events, with explicit exclusions preventing investment gains from being counted twice.
 
-## Two evidence streams
+The result is evidence-first tax preparation and indicative estimation. It is designed to support review and planning, not to cosplay as the Income Tax Act in Python.
+
+## The chapter in one picture
 
 ```mermaid
 flowchart LR
-    H["Household income ledger"] --> B["BaseEventsBuilder"]
-    Q["Quant realized events"] --> B
-    B --> E["f_Tax_Events"] --> G["Tax Gold"]
+    LED["Household Income Ledger"] --> BASE["Tax Event Builder"]
+    QUANT["Quant Realized Events"] --> BASE
+    EX["Investment exclusions"] --> BASE
+    BASE --> TAX["f_Tax_Events"]
+    TAX --> GOLD["Tax Gold Views"]
 ```
 
-Household income contributes ledger-based tax evidence. Investment Quant contributes realized gain/loss evidence. Tax combines them; it does not recompute FIFO.
+## Why Tax is downstream of Quant
 
-## Avoiding double counting
+**Why Tax is downstream of Quant** is easiest to understand as part of the wider tax evidence & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-FinancialRules contains investment-related STCG/LTCG subcategory exclusions so ledger representations of investment income can be excluded when canonical Quant realized evidence already exists.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-This is a semantic boundary, not a cosmetic filter. Without it, one economic event could appear twice in tax analytics.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-## Evidence quality versus estimate availability
+Tax illustrates the ownership rule particularly well: Quant owns investment realization because FIFO determines which acquisition basis was consumed. Tax consumes that realized evidence, classifies and normalizes it, and produces planning views. Rebuilding FIFO inside Tax would create two authorities for the same economic event, which is exactly the sort of cleverness that becomes expensive later.
 
-A tax event can require review and still carry an indicative amount or rate. `CHECK_REQUIRED` does not automatically mean “no estimate possible.”
+## Ledger evidence
 
-That distinction matters because confidence in classification and ability to calculate an indicative financial amount are different questions.
+**Ledger evidence** is easiest to understand as part of the wider tax evidence & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-## What the Tax Engine does not claim
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-It does not currently implement a complete statutory Indian income-tax liability calculation with every exemption, deduction, loss set-off, carry-forward rule and filing determination.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-The outputs are preparation and decision-support evidence. That boundary is explicit so useful estimates do not acquire legal certainty by proximity to a table named Tax.
+Tax illustrates the ownership rule particularly well: Quant owns investment realization because FIFO determines which acquisition basis was consumed. Tax consumes that realized evidence, classifies and normalizes it, and produces planning views. Rebuilding FIFO inside Tax would create two authorities for the same economic event, which is exactly the sort of cleverness that becomes expensive later.
 
-## The three Gold views
+## Investment exclusions
 
-The current presentation layer publishes:
+**Investment exclusions** is easiest to understand as part of the wider tax evidence & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-- `Tax_Year_Summary`
-- `Tax_Income_Breakdown`
-- `Tax_Reconciliation`
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-Together they answer “what tax-relevant evidence exists?”, “where did it come from?”, and “what requires reconciliation or review?” rather than “what exact statutory amount must be filed?”
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-## A tax event is a normalized interpretation
+Tax illustrates the ownership rule particularly well: Quant owns investment realization because FIFO determines which acquisition basis was consumed. Tax consumes that realized evidence, classifies and normalizes it, and produces planning views. Rebuilding FIFO inside Tax would create two authorities for the same economic event, which is exactly the sort of cleverness that becomes expensive later.
 
-The canonical tax event gives different source types a shared shape: source identity, tax head/sub-head, period, amount, classification, evidence status and indicative estimate where available.
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **investment exclusions** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
 
-That normalization lets Gold summarize tax evidence without erasing where the event came from.
+```mermaid
+flowchart TD
+    EVENT["Tax-relevant event"] --> CLASS["Classification"]
+    CLASS --> QUALITY["Evidence quality"]
+    QUALITY --> EST["Indicative estimate"]
+    EST --> REVIEW["Planning / review"]
+```
 
-## Losses still matter
+## Tax-event normalization
 
-A realized loss is still tax-relevant evidence even if an indicative “tax due” calculation floors at zero. Economic gain/loss and estimated tax are separate fields/questions.
+**Tax-event normalization** is easiest to understand as part of the wider tax evidence & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-## Tax credits preserve sign convention
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-Household tax-credit evidence can retain the ledger's signed convention, including negative TDS amounts. The Tax layer should normalize semantics without casually flipping signs just to make a presentation table look intuitive.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-## Reconciliation is informational
+Tax illustrates the ownership rule particularly well: Quant owns investment realization because FIFO determines which acquisition basis was consumed. Tax consumes that realized evidence, classifies and normalizes it, and produces planning views. Rebuilding FIFO inside Tax would create two authorities for the same economic event, which is exactly the sort of cleverness that becomes expensive later.
 
-`Tax_Reconciliation` helps surface evidence quality and review needs. It is not a statutory reconciliation statement certified for filing.
+## Evidence quality
 
-## Why the boundary is valuable
+**Evidence quality** is easiest to understand as part of the wider tax evidence & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-A smaller Tax Engine with clear evidence ownership is easier to trust than a giant half-complete statutory engine. It can still support planning and review while being honest about what remains outside scope.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-## Go deeper
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-- [Tax Methodology](https://github.com/tks18/personal-finance-etl/blob/master/docs/finance/tax-methodology.md)
-- [Gold Contracts](https://github.com/tks18/personal-finance-etl/blob/master/docs/reference/gold-data-contracts.md)
-- [Financial Rules](https://github.com/tks18/personal-finance-etl/blob/master/docs/configuration/financial-rules-reference.md)
+Tax illustrates the ownership rule particularly well: Quant owns investment realization because FIFO determines which acquisition basis was consumed. Tax consumes that realized evidence, classifies and normalizes it, and produces planning views. Rebuilding FIFO inside Tax would create two authorities for the same economic event, which is exactly the sort of cleverness that becomes expensive later.
 
----
+## Indicative estimates
 
-← [[Home]] · [[Next through the guided tour|_Sidebar]]
+**Indicative estimates** is easiest to understand as part of the wider tax evidence & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
----
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+Tax illustrates the ownership rule particularly well: Quant owns investment realization because FIFO determines which acquisition basis was consumed. Tax consumes that realized evidence, classifies and normalizes it, and produces planning views. Rebuilding FIFO inside Tax would create two authorities for the same economic event, which is exactly the sort of cleverness that becomes expensive later.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **indicative estimates** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+
+## Three decision views
+
+**Three decision views** is easiest to understand as part of the wider tax evidence & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+Tax illustrates the ownership rule particularly well: Quant owns investment realization because FIFO determines which acquisition basis was consumed. Tax consumes that realized evidence, classifies and normalizes it, and produces planning views. Rebuilding FIFO inside Tax would create two authorities for the same economic event, which is exactly the sort of cleverness that becomes expensive later.
+
+## What is deliberately out of scope
+
+**What is deliberately out of scope** is easiest to understand as part of the wider tax evidence & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+Tax illustrates the ownership rule particularly well: Quant owns investment realization because FIFO determines which acquisition basis was consumed. Tax consumes that realized evidence, classifies and normalizes it, and produces planning views. Rebuilding FIFO inside Tax would create two authorities for the same economic event, which is exactly the sort of cleverness that becomes expensive later.
+
+## Worked tax lineage
+
+**Worked tax lineage** is easiest to understand as part of the wider tax evidence & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+Tax illustrates the ownership rule particularly well: Quant owns investment realization because FIFO determines which acquisition basis was consumed. Tax consumes that realized evidence, classifies and normalizes it, and produces planning views. Rebuilding FIFO inside Tax would create two authorities for the same economic event, which is exactly the sort of cleverness that becomes expensive later.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **worked tax lineage** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+
+## Common misconceptions
+
+**Common misconceptions** is easiest to understand as part of the wider tax evidence & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+Tax illustrates the ownership rule particularly well: Quant owns investment realization because FIFO determines which acquisition basis was consumed. Tax consumes that realized evidence, classifies and normalizes it, and produces planning views. Rebuilding FIFO inside Tax would create two authorities for the same economic event, which is exactly the sort of cleverness that becomes expensive later.
+
+## Why investment exclusions exist
+
+A household ledger may contain categories that resemble capital gains while Quant already produces canonical realized investment events.
+
+If both are admitted into Tax without a boundary:
+
+```text
+ledger investment income
++
+Quant realized gain
+=
+double-counted tax evidence
+```
+
+FinancialRules therefore identifies investment-related STCG/LTCG ledger subcategories that should be excluded when Quant owns the realization evidence.
+
+## Evidence quality and estimated amount are different dimensions
+
+An event can require review while still carrying a useful indicative estimate.
+
+That is why `CHECK_REQUIRED` does not necessarily mean “erase the amount.” It means the evidence/classification deserves human attention.
+
+## Tax event lineage
+
+```mermaid
+flowchart LR
+    BUY["Purchase evidence"] --> LOT["FIFO lot"]
+    SALE["Sale evidence"] --> REAL["Realized event"]
+    LOT --> REAL
+    REAL --> TAX["Tax event"]
+    TAX --> YEAR["Year summary"]
+    TAX --> BREAK["Income breakdown"]
+    TAX --> RECON["Tax reconciliation"]
+```
+
+The chain lets a planning number be traced back toward the economic event that created it.
+
+## What the Tax Engine deliberately does not promise
+
+It is not a complete statutory engine for every deduction, exemption, loss-set-off rule, carry-forward rule, surcharge, cess, filing form, or jurisdictional edge case.
+
+That scope boundary is healthy. A narrower evidence-first engine with explicit limitations is more trustworthy than a “complete tax calculator” whose completeness exists mainly in the README.
+
+## A worked mental model
+
+When reading this part of the system, follow the same sequence every time:
+
+1. **Start with evidence.** Identify what was directly observed or configured.
+2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
+3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
+4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
+5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
+6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
+
+That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
+
+## Common misconceptions
+
+- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
+- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
+- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
+- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
+- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
+
+## Where the abstraction stops
+
+This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
+
+## Go deeper in `/docs`
+
+- [Tax Methodology](../docs/finance/tax-methodology.md)
+- [Silver Data Contracts](../docs/reference/silver-data-contracts.md)
 
 ## Continue the journey
 
-← **Previous:** [07 · Cash Flow & Wealth](08-Cash-Flow-and-Wealth) · **Next:** [08 · FIRE & Planning](10-FIRE-and-Planning) →
+← **Previous:** [08 · Cash Flow & Wealth](08-Cash-Flow-and-Wealth)
+**Next:** [10 · FIRE & Planning](10-FIRE-and-Planning) →

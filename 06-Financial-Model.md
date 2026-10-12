@@ -1,109 +1,192 @@
-# 05 · Financial Model
+# 06 · Financial Model
 
-The financial model is the semantic center of the project. It separates transactions from balances, observed evidence from reconstructed state, book value from market value, and economic return from currency translation.
+The financial model is the semantic bridge between messy source vocabulary and decision-ready state. It distinguishes income from transfers, book state from market state, observed evidence from reconstructed state, and realized economics from unrealized exposure.
 
-## Household state
+The point is not to build the largest possible ontology. It is to create enough explicit financial meaning that downstream engines do not need to guess what a row represents.
 
-Household finance begins with opening balances, income, expenses, and transfers. Transfers remain separate because moving money between two owned accounts is not income or expense simply because two ledger rows exist.
+## The chapter in one picture
+
+```mermaid
+flowchart TB
+    HH["Household Evidence"] --> CF["Cash-flow facts"]
+    INV["Investment Evidence"] --> IS["Investment state"]
+    CF --> W["Wealth"]
+    IS --> W
+    W --> TAX["Tax-aware state"]
+    TAX --> PLAN["Planning"]
+```
+
+## Financial truth hierarchy
+
+**Financial truth hierarchy** is easiest to understand as part of the wider financial model story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## Household facts
+
+**Household facts** is easiest to understand as part of the wider financial model story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## Transfers are not income
+
+**Transfers are not income** is easiest to understand as part of the wider financial model story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **transfers are not income** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
 
 ```mermaid
 flowchart LR
-    O["Opening balances"] --> L["Household ledger"]
-    I["Income"] --> L
-    E["Expenses"] --> L
-    T["Transfers"] --> L
-    L --> B["Book-state balances"]
+    OBS["Observed"] --> CAN["Canonical"]
+    CAN --> REC["Reconstructed"]
+    REC --> RECON["Reconciled"]
+    RECON --> PRES["Presented"]
 ```
 
-## Investment state
+## Investment facts
 
-Investment finance has its own canonical evidence: investment master, purchases, sales, market observations, benchmark observations, macro parameters, and FX observations.
+**Investment facts** is easiest to understand as part of the wider financial model story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-From that evidence the system derives holdings, lots, realized events, reconciliation events, performance, and tax exposure. Those are not all the same kind of fact, and the model keeps their lineage distinct.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-## Book, market and after-tax wealth
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## Book versus market state
+
+**Book versus market state** is easiest to understand as part of the wider financial model story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## Realized versus unrealized
+
+**Realized versus unrealized** is easiest to understand as part of the wider financial model story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **realized versus unrealized** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+
+## Tax-aware state
+
+**Tax-aware state** is easiest to understand as part of the wider financial model story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## Grain
+
+**Grain** is easiest to understand as part of the wider financial model story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## From facts to decisions
+
+**From facts to decisions** is easiest to understand as part of the wider financial model story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **from facts to decisions** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+
+## Grain is part of financial meaning
+
+Consider these values:
+
+```text
+₹50,000 income
+12% XIRR
+₹2,000 tax estimate
+₹1.2M market value
+```
+
+None is fully meaningful without grain and context.
+
+Is the income monthly, annual, or transaction-level? Is XIRR per ISIN or portfolio? Is the tax estimate one event or a year? Is market value one lot, one instrument, or total wealth?
+
+The financial model treats grain as part of the contract rather than a reporting afterthought.
+
+## Transfers are the classic semantic trap
+
+Moving money from one owned account to another changes account balances but does not create household income or expense.
 
 ```mermaid
 flowchart LR
-    BOOK["Household book state"] --> MARKET["Market wealth"]
-    INV["Investment valuation"] --> MARKET
-    MARKET --> AFTER["After-tax wealth"]
-    TAX["Tax exposure"] --> AFTER
-    AFTER --> PLAN["Planning / FIRE"]
+    A["Bank A -₹10k"] --> T["Transfer"]
+    T --> B["Bank B +₹10k"]
+    T -. no household P&L .-> ZERO["Net income/expense = 0"]
 ```
 
-This layering prevents a market movement from masquerading as household cashflow and prevents tax exposure from disappearing merely because the broker reports gross market value.
+Keeping transfers explicit prevents internal movement from manufacturing performance.
 
-## Observed, reconstructed, reconciled
+## Book, market, and after-tax wealth answer different questions
 
-These words have precise roles:
+- **Book state** explains accounting accumulation.
+- **Market state** answers what assets are economically worth now.
+- **After-tax state** asks what remains after modeled tax exposure.
 
-- **Observed**: supplied by an external/source system.
-- **Reconstructed**: derived from evidence because direct state is unavailable or incomplete.
-- **Reconciled**: reconstructed state adjusted or explained against an independent observation.
-- **Estimated**: model-derived amount such as indicative tax or stochastic planning output.
+Collapsing them into one “net worth” number removes useful information.
 
-A reconstructed holding does not become broker-certified because a dataframe contains it. Naming epistemic state is part of financial correctness.
+## Realized and unrealized are also different states
 
-## Grain is financial meaning
+A market gain on an unsold holding is not the same event as a gain crystallized through a disposal. Quant owns that distinction because FIFO determines which acquisition basis was actually consumed.
 
-A row only makes sense with its grain. Month, Date × ISIN, Sale × Lot, Date × Currency, and Financial Year × Tax Head answer different questions.
+## A worked mental model
 
-Many bad financial metrics are mathematically correct formulas evaluated over the wrong grain. The contract registry and reference docs make grain explicit to reduce that risk.
+When reading this part of the system, follow the same sequence every time:
 
-## The model separates flows and stocks
+1. **Start with evidence.** Identify what was directly observed or configured.
+2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
+3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
+4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
+5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
+6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
 
-Income, expense and transfer are flows. Balances and holdings are stocks. Market value is a valuation of a stock. Realized gain is an event created when stock is disposed. Tax exposure is an interpretation of financial events/state.
+That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
 
-Mixing those categories is one of the fastest ways to build a dashboard that looks plausible and cannot reconcile.
+## Common misconceptions
 
-## Transfers are deliberately boring
+- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
+- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
+- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
+- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
+- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
 
-A transfer can create two cash-account movements without creating income or expense for the household. Treating transfers separately prevents internal movement from inflating both sides of the P&L story.
+## Where the abstraction stops
 
-The same principle appears elsewhere: classification should reflect economic meaning, not merely row mechanics.
+This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
 
-## Investment state has multiple clocks
+## Go deeper in `/docs`
 
-An investment can have:
-
-- transaction date,
-- acquisition-lot date,
-- market observation date,
-- valuation date,
-- FX observation date,
-- disposal date,
-- tax financial year.
-
-Those dates are related but not interchangeable. Temporal causality rules, especially in US market reconstruction, exist because using the wrong clock can leak future information backward.
-
-## Currency adds another dimension of meaning
-
-For foreign assets, the model can ask two separate questions:
-
-1. Did the asset appreciate in its local currency?
-2. Did the reporting currency move in my favor?
-
-The combined INR result is economically useful, but decomposing it prevents FX movement from being mislabeled as investment skill.
-
-## Tax and planning are consumers, not alternate ledgers
-
-Tax consumes canonical ledger and Quant evidence. FIRE consumes wealth/planning state. Neither subsystem gets to redefine the underlying transaction history merely because it needs a different presentation.
-
-That keeps the financial model centered on one canonical state with multiple interpretations downstream.
-
-## Go deeper
-
-- [Financial Model](https://github.com/tks18/personal-finance-etl/blob/master/docs/finance/financial-model.md)
-- [Data Model](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/data-model.md)
-- [Metrics & Methodology](https://github.com/tks18/personal-finance-etl/blob/master/docs/finance/metrics-and-methodology.md)
-
----
-
-← [[Home]] · [[Next through the guided tour|_Sidebar]]
-
----
+- [Financial Model](../docs/finance/financial-model.md)
+- [Data Model](../docs/architecture/data-model.md)
 
 ## Continue the journey
 
-← **Previous:** [13 · Evidence, Identity & Reconciliation](05-Evidence-Identity-and-Reconciliation) · **Next:** [06 · Investment Engine](07-Investment-Engine) →
+← **Previous:** [05 · Evidence, Identity & Reconciliation](05-Evidence-Identity-and-Reconciliation)
+**Next:** [07 · Investment Engine](07-Investment-Engine) →

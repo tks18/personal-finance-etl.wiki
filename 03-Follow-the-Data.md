@@ -1,143 +1,185 @@
 # 03 · Follow the Data
 
-The best way to understand the system is to follow one piece of evidence from discovery to a decision-facing output. The interesting part is that the evidence changes *meaning* several times while preserving lineage.
+A source file does not jump directly into a dashboard. It passes through several changes in meaning: first it is evidence, then synchronized source-shaped state, then canonical financial fact, then reconstructed or aggregated analytical state, and finally a decision-facing mart.
 
-## Stage 1: discover evidence
+Following one piece of data end to end is the fastest way to understand why Personal Finance ETL separates Bronze, Silver, Gold, Meta, and the SQLite Control Plane instead of treating the database as one large cupboard with increasingly ambitious table names.
 
-The pipeline scans configured sources and classifies discovered artifacts. The Control Plane resolves identity, observes paths and hashes, and determines whether an artifact is new, changed, renamed, removed, already synchronized, or needs healing.
-
-```mermaid
-flowchart LR
-    DISK["Source filesystem"] --> DISC["Discovery"] --> CP["Control Plane identity"] --> ACT{"Actionable?"}
-    ACT -->|no| KEEP["Reuse synchronized Bronze"]
-    ACT -->|yes| EXT["Extract retained evidence"]
-```
-
-Discovery is therefore not the same as reprocessing. That distinction matters when the source population grows every day.
-
-## Stage 2: synchronize Bronze
-
-Bronze persists source-shaped state. Some source categories are full-replace; historical/event categories can be synchronized incrementally.
-
-After synchronization, downstream transformation reads the **complete Bronze state**, not only the files changed in this run.
-
-That gives the system a useful hybrid:
-
-```text
-incremental source work
-        +
-complete analytical reconstruction
-```
-
-## Stage 3: canonicalize
-
-Source vocabulary disappears at the canonical boundary. Broker sheets, household SQLite tables, mappings, and market files become stable concepts such as Income, Expense, Transfer, Purchase, Sale, Market Observation, Benchmark Observation, Currency, and Investment Master.
-
-This is where grain becomes critical. A Date × Currency FX observation and a Date × ISIN market observation may both contain a “value,” but they are not interchangeable facts.
-
-## Stage 4: reconstruct what sources do not directly provide
-
-Some financial state must be reconstructed.
-
-US historical holdings are reconstructed from transactions plus historical prices and FX because equivalent daily broker holdings evidence is not available. FIFO lots are reconstructed from canonical purchases and sales because realized gain requires acquisition history. Reconciliation then compares reconstructed state with observed broker state where an independent anchor exists.
-
-The system labels those responsibilities rather than pretending reconstruction is observation.
-
-## Stage 5: publish decisions
+## The chapter in one picture
 
 ```mermaid
 flowchart LR
-    C["Canonical facts"] --> Q["Quant"] --> T["Tax"]
-    C --> W["Wealth"]
-    Q --> W
-    T --> W
-    C --> S["Silver"]
-    Q --> S
-    T --> S
-    Q --> G["Gold"]
-    T --> G
-    W --> G
-    G --> BI["Power BI"]
+    DISK["Disk / DB / Broker Evidence"] --> DISC["Discover + Identify"]
+    DISC --> CP["Control Plane"]
+    CP --> EXT["Extract actionable evidence"]
+    EXT --> BR["Persistent Bronze"]
+    BR --> CAN["Canonical transforms"]
+    CAN --> ENG["Financial engines"]
+    ENG --> PUB["Silver / Gold"]
 ```
 
-Silver preserves canonical and deep analytical state. Gold reshapes selected outputs for decisions. Gold is not “more true” than Silver; it is more presentation-oriented.
+## Discovery is not processing
 
-## What lineage means here
+**Discovery is not processing** is easiest to understand as part of the wider follow the data story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-A decision-facing number should be traceable backward through its transformations to canonical facts and ultimately to evidence/provenance. Not every layer stores every upstream byte, but the architecture keeps enough identity and ownership boundaries to explain where a value came from and which engine interpreted it.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-That is the difference between a pipeline that produces numbers and a system that can defend them.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-## A concrete investment example
+## Artifact synchronization
 
-Consider a new US equity purchase file arriving alongside a market-price update.
+**Artifact synchronization** is easiest to understand as part of the wider follow the data story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-The file is first an **artifact**, not yet a financial purchase. The Control Plane identifies it, records lifecycle state and decides whether it needs Bronze synchronization.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-Extraction turns the retained source into a source-shaped frame. Bronze persists it. Canonical transformation then creates purchase evidence with stable financial fields and deterministic identity.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-Later, US market reconstruction may use that purchase to reconstruct historical holdings. Quant uses the canonical purchase to create a FIFO lot. A future sale may consume that lot and produce a realized event. Tax can consume the realized event. Wealth can consume the investment state. Gold can expose portfolio and planning views.
+## Persistent Bronze
 
-One source artifact can therefore participate in many downstream questions without those questions becoming source-adapter logic.
+**Persistent Bronze** is easiest to understand as part of the wider follow the data story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-## Data changes meaning at boundaries
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **persistent bronze** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
 
 ```mermaid
 flowchart TD
-    A["Artifact<br/>file identity"] --> B["Bronze row<br/>source meaning"]
-    B --> C["Canonical fact<br/>financial meaning"]
-    C --> D["Reconstructed event/state<br/>economic meaning"]
-    D --> E["Gold row<br/>decision meaning"]
+    INC["Incremental source synchronization"] --> COMPLETE["Complete Bronze state"]
+    COMPLETE --> REBUILD["Full analytical reconstruction"]
+    REBUILD --> COHERENT["Coherent derived truth"]
 ```
 
-Each boundary should add interpretation while preserving enough lineage to explain the transition.
+## Canonical reconstruction
 
-## Why full analytical rebuild is useful
+**Canonical reconstruction** is easiest to understand as part of the wider follow the data story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-Suppose one historical purchase changes. That purchase can affect:
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-- later FIFO inventory,
-- realized gains on future sales,
-- tax classification,
-- historical holdings,
-- portfolio XIRR,
-- wealth,
-- FIRE inputs.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-Trying to patch only the directly changed downstream rows requires a sophisticated dependency-aware incremental engine. For the current workload, rebuilding derived analytics from complete Bronze state is easier to reason about and safer financially.
+## Financial-engine handoffs
 
-## When data is allowed to be missing
+**Financial-engine handoffs** is easiest to understand as part of the wider follow the data story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-Not every missing value means zero. Missing price, invalid FX, undefined XIRR and unavailable tax classification have different meanings.
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-The system frequently prefers null/status/failure over invented numeric certainty. That philosophy appears repeatedly across Quant, Tax and planning.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-## The point of the lineage
+## Publication
 
-The goal is not to preserve a gigantic graph for its own sake. The goal is to answer practical questions:
+**Publication** is easiest to understand as part of the wider follow the data story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-- Why did this portfolio value change?
-- Which source evidence contributed?
-- Was this holding observed or reconstructed?
-- Which lot produced this realized gain?
-- Which rules classified the tax event?
-- Which assumptions produced this FIRE result?
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
-A useful lineage model answers those questions without making the user reverse-engineer the entire repository every month.
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
 
-## Go deeper
+| Question | Teaching lens |
+| --- | --- |
+| What is being protected? | The financial or operational meaning behind **publication** |
+| What should remain explicit? | Authority, grain, provenance, and failure behavior |
+| What should not be inferred? | A stronger guarantee than the implementation actually provides |
 
-- [Data Lifecycle](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/data-lifecycle.md)
-- [Bronze Contracts](https://github.com/tks18/personal-finance-etl/blob/master/docs/reference/bronze-data-contracts.md)
-- [Silver Contracts](https://github.com/tks18/personal-finance-etl/blob/master/docs/reference/silver-data-contracts.md)
-- [Gold Contracts](https://github.com/tks18/personal-finance-etl/blob/master/docs/reference/gold-data-contracts.md)
+## A worked source-to-decision journey
 
----
+**A worked source-to-decision journey** is easiest to understand as part of the wider follow the data story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
 
-← [[Home]] · [[Next through the guided tour|_Sidebar]]
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
 
----
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## Failure paths
+
+**Failure paths** is easiest to understand as part of the wider follow the data story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+
+The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+
+This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+
+## A worked journey: one changed broker file
+
+Imagine yesterday's broker statement is corrected.
+
+1. Discovery sees the file.
+2. Identity/hash comparison determines that the content changed.
+3. The Control Plane records the lifecycle transition.
+4. The artifact becomes actionable for Bronze synchronization.
+5. Bronze replaces the affected source contribution according to its synchronization semantics.
+6. The complete Bronze state feeds canonical reconstruction.
+7. Silver and Gold rebuild from coherent current Bronze state.
+8. Meta refreshes current context.
+9. The run finishes with provenance explaining what happened.
+
+```mermaid
+sequenceDiagram
+    participant F as File
+    participant C as Control Plane
+    participant B as Bronze
+    participant T as Transform/Engines
+    participant W as Silver/Gold
+    F->>C: changed content observed
+    C->>B: actionable artifact
+    B->>B: synchronize affected state
+    B->>T: complete Bronze state
+    T->>W: rebuild analytical publication
+    W-->>C: run reaches commit lifecycle
+```
+
+The important architectural move is that **source synchronization is incremental while derived financial truth is rebuilt coherently**.
+
+## Why this avoids two opposite failure modes
+
+Reprocessing every historical source on every run would be wasteful. Incrementally patching every downstream analytical table would be complex and easy to get subtly wrong.
+
+The chosen middle path is:
+
+> Incrementalize the expensive evidence synchronization; rebuild the derived model from complete synchronized evidence.
+
+For this workload, that keeps the operational memory incremental and the financial model deterministic.
+
+## Data changes meaning as it moves
+
+A broker column named `Qty` is source vocabulary. A canonical purchase quantity is financial vocabulary. An active FIFO lot quantity is reconstructed state. A Gold allocation weight is presentation.
+
+Those are not four copies of the same data. They are four different semantic stages.
+
+A useful debugging habit is therefore to ask **at which stage did the meaning become wrong?** Looking only at the final dashboard skips most of the useful evidence.
+
+## A worked mental model
+
+When reading this part of the system, follow the same sequence every time:
+
+1. **Start with evidence.** Identify what was directly observed or configured.
+2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
+3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
+4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
+5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
+6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
+
+That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
+
+## Common misconceptions
+
+- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
+- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
+- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
+- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
+- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
+
+## Where the abstraction stops
+
+This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
+
+## Go deeper in `/docs`
+
+- [Data Lifecycle](../docs/architecture/data-lifecycle.md)
+- [Readme](../docs/reference/README.md)
 
 ## Continue the journey
 
-← **Previous:** [02 · Architecture Tour](02-Architecture-Tour) · **Next:** [04 · Operational Truth](04-Operational-Truth) →
+← **Previous:** [02 · Architecture Tour](02-Architecture-Tour)
+**Next:** [04 · Operational Truth](04-Operational-Truth) →
