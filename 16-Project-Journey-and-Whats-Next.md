@@ -1,221 +1,122 @@
 # 16 · Project Journey & What's Next
 
-The project did not begin with a master plan for a Control Plane, deterministic lot identities, stochastic regimes, and coordinated database recovery. It grew by repeatedly encountering a real limitation and refusing to paper over it.
+The architecture makes more sense when its evolution is understood. Personal Finance ETL did not begin with a Control Plane, deterministic identity namespaces, reconciliation events, TaxEvent normalization, and Markov FIRE simulation. Those pieces appeared because simpler versions eventually stopped answering the next real question safely.
 
-That history matters because it explains the architecture better than a changelog can. This final chapter closes the Wiki by connecting the project's evolution to its current maturity phase: fewer new features, more documentation, executable QA, validation, maintainability, and deliberate scope discipline.
+## The project grew by pressure, not by master plan
 
-## The chapter in one picture
+```mermaid
+timeline
+    title Personal Finance ETL · engineering evolution
+    Personal automation : Consolidate household and investment evidence
+    Repeatable ETL : Normalize recurring source workflows
+    Warehouse : Separate source-shaped and analytical state
+    Control Plane : Remember runs, artifacts, changes and failures
+    Quant : Reconstruct FIFO lots, realized events and performance
+    Reconciliation : Preserve disagreement with broker observations
+    Tax : Normalize tax evidence downstream of Quant
+    Wealth & FIRE : Connect current truth to long-horizon planning
+    Maturity : Documentation, hardening, QA and simplification
+```
+
+The sequence matters because each layer answered a failure of the previous mental model.
+
+## The early system optimized for getting the data together
+
+At first, consolidation itself was valuable. Household data and investments could finally be analyzed together.
+
+But once the pipeline became recurring, questions shifted from “can I load this?” to “has this changed?”, “did I already process it?”, and “can I reproduce the state?” That pressure created persistent Bronze and eventually the Control Plane.
+
+## Financial reconstruction raised the bar again
+
+Portfolio snapshots can show current value without explaining realized economics. Once performance, tax, and disposal history mattered, the project needed canonical purchases/sales, deterministic lots, FIFO, benchmark shadow state, and XIRR.
+
+Then broker observations exposed another uncomfortable truth: deterministic reconstruction can still disagree with independent evidence. Reconciliation became explicit instead of being hidden in cleanup logic.
+
+## Tax became smaller as the architecture became clearer
+
+A broad tax engine is tempting. The mature design moved the other way: Quant owns investment realization; Tax consumes canonical evidence and focuses on normalization, evidence quality, indicative estimates, and decision views.
+
+That is a recurring pattern in the project. Maturity often means **narrower ownership**, not more code.
+
+## FIRE arrived only after current state became trustworthy enough
+
+Stochastic planning is useful only when the starting state has survived household classification, investment reconstruction, reconciliation, valuation, and tax-aware wealth modeling.
+
+This is why FIRE sits near the end of the dependency chain rather than being a flashy independent calculator bolted onto raw balances.
+
+## Documentation became infrastructure
+
+As the system grew, undocumented architecture became a maintenance risk. The documentation program therefore evolved into three deliberate surfaces:
 
 ```mermaid
 flowchart LR
-    SCRIPT["Personal scripts"] --> ETL["Repeatable ETL"]
-    ETL --> WH["Warehouse"]
-    WH --> CP["Control Plane"]
-    CP --> QUANT["Quant + Reconciliation"]
-    QUANT --> TAX["Tax"]
-    TAX --> FIRE["Wealth / FIRE"]
-    FIRE --> MAT["Maturity / QA"]
+    R["Repository README\nshow"] --> W["Wiki\nteach"] --> D["/docs\nspecify"] --> C["Code\nprove"]
 ```
 
-## How complexity accumulated
+The important part is not the slogan. It is that each surface now has a different job and can link to the next depth instead of duplicating it badly.
 
-**How complexity accumulated** is easiest to understand as part of the wider project journey & what's next story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## The roadmap is intentionally calmer now
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+The project no longer needs a feature treadmill to prove sophistication. The strongest next work is around:
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+- financial/domain hardening;
+- production hardening;
+- executable regression protection;
+- maintainability;
+- measured performance;
+- selective simplification.
 
-## The turning points
-
-**The turning points** is easiest to understand as part of the wider project journey & what's next story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## What the system is now
-
-**What the system is now** is easiest to understand as part of the wider project journey & what's next story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **what the system is now** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+New features should have to justify their complexity against a system that already does a lot.
 
 ```mermaid
 flowchart TD
-    NOW["Stable feature baseline"] --> DOC["Documentation"]
-    NOW --> QA["Executable QA"]
-    NOW --> VAL["Financial validation"]
-    NOW --> MAINT["Maintainability"]
-    NOW --> PERF["Evidence-driven performance"]
-    DOC --> FUT["Selective future evolution"]
-    QA --> FUT
-    VAL --> FUT
+    BASE["Stable financial platform"] --> HARD["Domain hardening"]
+    BASE --> REL["Production hardening"]
+    BASE --> QA["Executable assurance"]
+    HARD --> MATURE["Higher trust"]
+    REL --> MATURE
+    QA --> MATURE
+    MATURE --> FUT["Selective future evolution"]
 ```
 
-## Why feature growth stopped
+## What is deliberately not the destination
 
-**Why feature growth stopped** is easiest to understand as part of the wider project journey & what's next story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+Personal Finance ETL is not trying to become:
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+- a multi-tenant fintech SaaS;
+- a brokerage execution platform;
+- a universal statutory tax engine;
+- an institutional risk system;
+- a cloud data platform for its own sake.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+Those are different products with different trust and operational boundaries.
 
-## QA and financial validation
+Scope discipline is part of architecture. A project can become more mature by learning what not to absorb.
 
-**QA and financial validation** is easiest to understand as part of the wider project journey & what's next story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## The final mental model
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Documentation as infrastructure
-
-**Documentation as infrastructure** is easiest to understand as part of the wider project journey & what's next story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **documentation as infrastructure** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Scope discipline
-
-**Scope discipline** is easiest to understand as part of the wider project journey & what's next story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## What may evolve later
-
-**What may evolve later** is easiest to understand as part of the wider project journey & what's next story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Closing perspective
-
-**Closing perspective** is easiest to understand as part of the wider project journey & what's next story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **closing perspective** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## The architecture was earned incrementally
-
-The sequence was roughly:
-
-```text
-personal finance automation
-→ repeatable ETL
-→ analytical warehouse
-→ durable operational memory
-→ deterministic identities
-→ investment reconstruction
-→ reconciliation
-→ tax evidence
-→ stochastic planning
-→ recovery / provenance
-→ documentation and QA maturity
-```
-
-Each step solved a limitation exposed by actual use.
-
-## Why the roadmap became smaller
-
-Once the financial platform reached a stable feature baseline, adding more engines stopped being the obvious next move.
-
-The highest-value work shifted toward:
-
-- executable regression coverage,
-- financial golden scenarios,
-- failure injection,
-- configuration fixture modernization,
-- documentation QA,
-- maintainability,
-- measured performance,
-- careful simplification.
-
-That is not the project slowing down. It is the project becoming less impressed by feature count.
-
-## What remains intentionally out of scope
-
-The system is not trying to become:
-
-- a universal statutory tax platform,
-- a brokerage execution engine,
-- a multi-tenant SaaS,
-- a cloud data platform,
-- an ERP,
-- an institutional risk platform.
-
-Those are different products with different trust boundaries.
-
-## The closing mental model
-
-Personal Finance ETL is best understood as a local financial evidence system with four connected responsibilities:
+If the entire Wiki collapses into one picture, use this:
 
 ```mermaid
 flowchart LR
-    E["Preserve evidence"] --> R["Reconstruct state"]
-    R --> D["Support decisions"]
-    D --> P["Preserve provenance"]
-    P --> E
+    E["Evidence"] --> C["Canonical facts"] --> R["Reconstructed state"] --> X["Reconciliation"] --> D["Decisions"]
+    P["Operational provenance"] -. explains .-> E
+    P -. explains .-> R
+    P -. explains .-> D
 ```
 
-The loop matters. Decisions are useful because state can be explained; state is trustworthy because evidence and provenance survive.
+Personal Finance ETL is a system for turning evidence into decisions **without losing the ability to explain the path between them**.
 
-The project started with a month-end question. The mature version is still answering the same question, just with far fewer places for ambiguity to hide.
+The project started because personal finance data was fragmented. The mature architecture is still solving that same problem. It has simply become much less tolerant of ambiguity along the way.
 
-## A worked mental model
+> Somehow “I want a better month-end view” eventually acquired deterministic identity serialization and coordinated database recovery. Completely normal hobby-project behavior. 😂
 
-When reading this part of the system, follow the same sequence every time:
-
-1. **Start with evidence.** Identify what was directly observed or configured.
-2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
-3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
-4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
-5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
-6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
-
-That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
-
-## Common misconceptions
-
-- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
-- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
-- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
-- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
-- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
-
-## Where the abstraction stops
-
-This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
-
-## Go deeper in `/docs`
+## Go deeper
 
 - [Project](../docs/about/project.md)
 - [Roadmap](../docs/roadmap.md)
+- [About Me](../docs/about/about-me.md)
 
-## Continue the journey
+## End of the guided journey
 
 ← **Previous:** [15 · Running & Exploring](15-Running-and-Exploring)
-**You reached the end of the guided Wiki journey.**

@@ -1,188 +1,194 @@
 # 02 · Architecture Tour
 
-The architecture makes more sense when viewed as **four cooperating spines** rather than one giant ETL arrow: an evidence spine, an analytical reconstruction spine, a decision-support spine, and an operational provenance spine.
+The architecture is easiest to understand by asking **who owns which kind of truth**. Personal Finance ETL is not one giant pipeline where every module is equally authoritative. Operational history, synchronized source state, canonical financial facts, stateful investment reconstruction, decision marts, and presentation each have different owners.
 
-The application remains local-first, but local does not mean simplistic. SQLite and DuckDB deliberately own different forms of truth; Polars owns vectorized transformation; stateful investment logic owns FIFO and reconciliation; numerical code owns stochastic simulation; CLI and Desktop remain adapters over one backend façade.
-
-## The chapter in one picture
+## Start with the whole system
 
 ```mermaid
 flowchart TB
-    SRC["Evidence Spine"] --> CP["Control Plane"]
-    CP --> BR["Bronze"]
-    BR --> SIL["Canonical Silver"]
-    SIL --> Q["Quant / Tax / Wealth"]
-    Q --> GOLD["Gold Decisions"]
-    CP -. provenance .-> Q
+    subgraph UI["Control surfaces"]
+        CLI["CLI"]
+        GUI["Desktop"]
+    end
+
+    API["PersonalFinanceEngine"]
+    ORCH["ETLOrchestrator"]
+
+    subgraph OP["Operational plane"]
+        CP["SQLite Control Plane"]
+        ART["Artifacts · runs · events · payloads"]
+    end
+
+    subgraph WH["Analytical plane · DuckDB"]
+        B["Bronze"]
+        S["Silver"]
+        G["Gold"]
+        M["Meta"]
+    end
+
+    subgraph EN["Financial engines"]
+        Q["Investment Quant"]
+        T["Tax"]
+        W["Wealth / FIRE"]
+    end
+
+    CLI --> API
+    GUI --> API
+    API --> ORCH
+    ORCH <--> CP
+    CP --> ART
+    ORCH --> B
+    B --> S
+    S --> Q --> T --> W
+    Q --> G
+    T --> G
+    W --> G
+    ORCH --> M
 ```
 
-## The four architectural spines
+This diagram has two important axes. Vertically, evidence moves toward decisions. Horizontally, operational history remains separate from analytical state.
 
-**The four architectural spines** is easiest to understand as part of the wider architecture tour story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## The application façade keeps interfaces honest
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+Both CLI and Desktop route through `PersonalFinanceEngine`. The interfaces can differ in interaction style without becoming separate financial applications.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant I as CLI / Desktop
+    participant A as PersonalFinanceEngine
+    participant P as ETLOrchestrator
+    U->>I: run / snapshot / restore
+    I->>A: backend request
+    A->>A: load + validate Settings / FinancialRules
+    A->>P: execute pipeline
+    P-->>A: status / result
+    A-->>I: callback / response
+```
 
-## Frontend and backend boundary
+This boundary matters because configuration validation, process execution, snapshots, and restores should not develop UI-specific semantics.
 
-**Frontend and backend boundary** is easiest to understand as part of the wider architecture tour story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## The operational plane remembers what happened
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+SQLite owns historical operational truth: runs, artifact identities, artifact-run events, source payload relationships, logs, and errors.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+That information is inherently transactional and historical. It answers questions such as:
 
-## Operational plane versus analytical plane
+- Was this artifact seen before?
+- Did it change or merely move?
+- Which run synchronized it?
+- Did a run die while committing?
+- Was missing Bronze state healed later?
 
-**Operational plane versus analytical plane** is easiest to understand as part of the wider architecture tour story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+DuckDB Meta can expose current analytical context, but it is not a substitute for that history.
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+> DuckDB is excellent at analytical scans. It does not need a side hustle as an artifact historian.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+## The analytical plane rebuilds financial truth
 
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **operational plane versus analytical plane** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+DuckDB contains four layers with different jobs:
 
 ```mermaid
 flowchart LR
-    CLI["CLI"] --> API["PersonalFinanceEngine"]
-    GUI["Desktop"] --> API
-    API --> PIPE["ETL Orchestrator"]
-    PIPE --> DATA["Financial Engines"]
+    B["Bronze\nsource-shaped synchronized state"] --> S["Silver\ncanonical financial facts"]
+    S --> G["Gold\ndecision-facing marts"]
+    CP["Control Plane"] -. "current projection" .-> M["Meta"]
 ```
 
-## Compute ownership
+Bronze is persistent because source synchronization is expensive and incremental. Silver and Gold are rebuilt from complete Bronze state because deterministic reconstruction is simpler than maintaining a web of incremental downstream mutations.
 
-**Compute ownership** is easiest to understand as part of the wider architecture tour story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+That is a deliberate trade-off: **incrementalize evidence synchronization, rebuild derived truth**.
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+## Engine ordering is a financial contract
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Financial-engine dependency order
-
-**Financial-engine dependency order** is easiest to understand as part of the wider architecture tour story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Where state lives
-
-**Where state lives** is easiest to understand as part of the wider architecture tour story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **where state lives** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## How to read the architecture
-
-**How to read the architecture** is easiest to understand as part of the wider architecture tour story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Read the architecture by ownership
-
-A useful architecture diagram is not a list of libraries. The more important question is **who owns which truth?**
-
-| Responsibility | Owner |
-| --- | --- |
-| Historical source/run provenance | SQLite Control Plane |
-| Persistent synchronized source-shaped state | DuckDB Bronze |
-| Canonical financial facts | Silver producers / core transforms |
-| FIFO, realized gains, reconciliation | Investment Quant |
-| Tax normalization and tax-facing views | Tax Engine |
-| Wealth and FIRE presentation | Presentation Engine |
-| Decision-facing marts | Gold |
-| Current analytical metadata | DuckDB Meta |
-
-The architecture becomes much easier to reason about once each concern has one primary authority.
-
-## Why the backend façade matters
-
-CLI and Desktop do not each implement their own version of the financial pipeline. They route through `PersonalFinanceEngine`. This sounds mundane, but it prevents user-interface code from becoming a second orchestration layer.
+The specialized engines do not run in arbitrary order.
 
 ```mermaid
-flowchart TB
-    CLI["CLI"] --> API["PersonalFinanceEngine"]
-    DESK["Desktop"] --> API
-    API --> VALID["Validate config/rules"]
-    API --> ETL["ETLOrchestrator"]
-    API --> BK["Snapshot / Restore"]
+flowchart LR
+    CAN["Canonical Silver facts"] --> Q["Investment Quant"]
+    Q --> T["Tax"]
+    Q --> W["Wealth"]
+    T --> W
+    W --> F["FIRE / presentation"]
 ```
 
-The UI can change without redefining financial semantics.
+Quant owns FIFO and realized investment events. Tax consumes those realized events instead of reconstructing gains independently. Wealth combines household state with investment and tax-aware state. FIRE sits downstream because simulation is only as trustworthy as the current state it starts from.
 
-## Why the engines run in an order
+Reversing those dependencies would create competing authorities, not merely inconvenient code.
 
-The order is not aesthetic:
+## Different compute models are allowed to coexist
 
-```text
-canonical transformations
-        ↓
-Investment Quant
-        ↓
-Tax
-        ↓
-Wealth / Presentation
+The project deliberately does not force every workload into one abstraction:
+
+| Workload | Natural model |
+| --- | --- |
+| Source normalization / joins / aggregations | Polars vectorized transformations |
+| FIFO lot consumption | Stateful Python objects / ordered lot state |
+| Monte Carlo paths | Numerical arrays / compiled simulation kernels |
+| Operational history | SQLite transactions |
+| Analytical serving | DuckDB |
+| BI presentation | Power BI |
+
+Architectural consistency does not mean using the same hammer on every screw because the hammer has a nice logo.
+
+## Contracts close the loop
+
+The Data Contract Registry defines the analytical publication universe. A producer cannot quietly create an unregistered Silver/Gold table, and a registered contract cannot simply vanish from output.
+
+```mermaid
+flowchart TD
+    P["Producer outputs"] --> C{"Matches registry?"}
+    R["Registered contracts"] --> C
+    C -->|yes| PUB["Publish"]
+    C -->|no| FAIL["Fail before incomplete warehouse becomes normal"]
 ```
 
-Tax depends on Quant realized events. Wealth depends on canonical household state plus investment/tax state. Reversing the order would not merely be inconvenient; it would change who is authoritative for financial facts.
+This turns warehouse shape into an explicit system contract rather than an accidental consequence of whichever dictionary keys happen to exist today.
 
-## Architecture smell test
+## The transaction boundary is coordinated, not magical
 
-When extending the system, a useful test is:
+DuckDB and SQLite each provide local transactions. The orchestrator coordinates them, but there is no distributed transaction coordinator spanning both engines.
 
-1. Is a second component becoming authoritative for something already owned elsewhere?
-2. Is presentation logic beginning to reconstruct financial state?
-3. Is current analytical metadata being mistaken for historical provenance?
-4. Is a source-specific quirk leaking into canonical consumers?
-5. Is configuration being used to hide genuinely different behavior?
+The commit order creates a narrow failure window. Reliability therefore depends on truthful commit-state handling, idempotent reconstruction, and healing on the next run rather than pretending two local databases somehow acquired distributed ACID through optimism.
 
-If the answer is yes, the architecture is probably being bent rather than extended.
+That limitation becomes important later in [Reliability & Recovery](12-Reliability-and-Recovery).
 
-## A worked mental model
+## A compact ownership map
 
-When reading this part of the system, follow the same sequence every time:
+```mermaid
+mindmap
+  root((Ownership))
+    Control Plane
+      Run history
+      Artifact identity
+      Events
+      Errors
+    Bronze
+      Synchronized evidence
+    Silver
+      Canonical facts
+    Quant
+      FIFO
+      Realized events
+      Reconciliation
+    Tax
+      Tax-event normalization
+    Wealth / FIRE
+      Household state
+      Planning
+    Gold
+      Decision marts
+```
 
-1. **Start with evidence.** Identify what was directly observed or configured.
-2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
-3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
-4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
-5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
-6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
+If one idea from this chapter sticks, let it be this: **follow authority before following data movement**. The same row may appear in several representations, but only one layer should own its meaning at each stage.
 
-That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
-
-## Common misconceptions
-
-- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
-- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
-- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
-- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
-- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
-
-## Where the abstraction stops
-
-This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
-
-## Go deeper in `/docs`
+## Go deeper
 
 - [System Architecture](../docs/architecture/system-architecture.md)
 - [Warehouse Architecture](../docs/architecture/warehouse-architecture.md)
+- [Design Decisions](../docs/architecture/design-decisions.md)
 
-## Continue the journey
+## Continue
 
-← **Previous:** [01 · Why This Exists](01-Why-This-Exists)
+← **Previous:** [01 · Why This Exists](01-Why-This-Exists)  
 **Next:** [03 · Follow the Data](03-Follow-the-Data) →

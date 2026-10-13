@@ -1,187 +1,113 @@
 # 11 · Warehouse & Power BI
 
-The warehouse is the serving model for analysis, not the operational memory of the application. Bronze preserves synchronized source-shaped state; Silver publishes canonical financial facts; Gold publishes decision-oriented marts; Meta exposes current analytical context.
+By the time data reaches Power BI, the difficult financial semantics should already be resolved. The warehouse is designed to make that possible: Bronze preserves synchronized evidence, Silver publishes canonical facts, Gold publishes decision-facing marts, and Meta exposes current analytical context.
 
-Power BI consumes that curated state. It should not be responsible for discovering canonical grain, reconstructing FIFO, or resolving source lineage through heroic DAX.
-
-## The chapter in one picture
+## The warehouse has four different jobs
 
 ```mermaid
 flowchart LR
-    BR["Bronze<br/>source-shaped"] --> SIL["Silver<br/>canonical"]
-    SIL --> GOLD["Gold<br/>decision marts"]
-    GOLD --> PBI["Power BI"]
-    CP["Control Plane"] -. current projection .-> META["Meta"]
+    B["Bronze\nsource-shaped"] --> S["Silver\ncanonical"] --> G["Gold\ndecision-facing"] --> BI["Power BI"]
+    CP["Control Plane"] -. "current projection" .-> M["Meta"]
 ```
 
-## Layer responsibilities
+Treating these as mere medallion labels misses the point. Each layer has a different ownership contract.
 
-**Layer responsibilities** is easiest to understand as part of the wider warehouse & power bi story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Bronze preserves source shape and synchronization provenance
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+Bronze is where persistent analytical evidence lives after ingestion. Its schema can follow extracted frames more dynamically than fixed Silver/Gold DDL because its job is to preserve synchronized source-shaped state, not present a universal canonical model.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+That flexibility is bounded by registry/source contracts and provenance columns.
 
-## Bronze
+## Silver is where shared financial vocabulary becomes physical
 
-**Bronze** is easiest to understand as part of the wider warehouse & power bi story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+Silver tables have fixed DDL and explicit grains. This is the layer where canonical purchases, sales, ledgers, masters, reconstructed state, and other shared facts become stable analytical contracts.
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+A Silver table should be usable by multiple downstream consumers without each consumer reinterpreting source quirks.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+## Gold is curated for decisions
 
-## Silver
+Gold does not mean “everything aggregated.” It means **consumer-facing analytical state with a clear grain and purpose**.
 
-**Silver** is easiest to understand as part of the wider warehouse & power bi story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+```mermaid
+mindmap
+  root((Gold))
+    Investment
+      Performance
+      Allocation
+      Tax exposure
+    Household
+      Cash flow
+      Wealth
+      Liquidity
+    Tax
+      Year summary
+      Breakdown
+      Reconciliation
+    FIRE
+      Planning
+      Monte Carlo
+```
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+A metric that is easy to calculate but has no decision use does not automatically deserve a permanent Gold contract.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+## The registry makes publication explicit
 
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **silver** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+The Data Contract Registry knows analytical contracts, producers, grains, and publication order. Publication checks both directions:
 
 ```mermaid
 flowchart TD
-    REG["Data Contract Registry"] --> PUB["Publication"]
-    PUB --> SIL["Silver"]
-    PUB --> GOLD["Gold"]
-    REG --> META["m_Data_Contracts"]
+    PROD["Produced tables"] --> EQ{"Equal contract universe?"}
+    REG["Registered tables"] --> EQ
+    EQ -->|yes| PUB["Publish"]
+    EQ -->|no| FAIL["Fail"]
 ```
 
-## Gold
+That prevents two common forms of drift: code starts producing an undocumented shadow table, or the registry promises a table that the engine silently stopped producing.
 
-**Gold** is easiest to understand as part of the wider warehouse & power bi story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Additivity follows grain, not convenience
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+Some measures can be summed. Others must be recomputed.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+- monthly income can aggregate across compatible periods;
+- snapshot market values aggregate across instruments at the same date;
+- XIRR must be recomputed from combined cash flows;
+- drawdown must be recomputed from the combined value path;
+- percentile distributions cannot be averaged into a new distribution.
 
-## Meta
+This is why BI receives curated financial semantics rather than a bag of numbers and a motivational speech.
 
-**Meta** is easiest to understand as part of the wider warehouse & power bi story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Power BI is deliberately thin
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+Power BI remains excellent at:
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+- visual composition;
+- slicing/filtering;
+- lightweight presentation measures;
+- interactive exploration.
 
-## Contract-driven publication
+It is intentionally not authoritative for:
 
-**Contract-driven publication** is easiest to understand as part of the wider warehouse & power bi story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **contract-driven publication** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Grain and additivity
-
-**Grain and additivity** is easiest to understand as part of the wider warehouse & power bi story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Why Power BI stays thin
-
-**Why Power BI stays thin** is easiest to understand as part of the wider warehouse & power bi story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## A dashboard lineage example
-
-**A dashboard lineage example** is easiest to understand as part of the wider warehouse & power bi story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **a dashboard lineage example** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Serving boundaries
-
-**Serving boundaries** is easiest to understand as part of the wider warehouse & power bi story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Why Gold is curated
-
-Gold is not the place where every computable metric earns permanent residency. It is a serving contract for decision-support.
-
-A useful Gold mart has a clear grain and consumer. If a metric has no decision use, publishing it creates maintenance cost and semantic surface area without adding insight.
-
-## Power BI should consume semantics, not invent them
-
-```mermaid
-flowchart LR
-    ENGINE["Financial engines"] --> GOLD["Curated Gold"]
-    GOLD --> PBI["Power BI"]
-    PBI --> VIS["Measures / visuals"]
-```
-
-Power BI can calculate presentation measures, but it should not become the authority for FIFO, tax-lot classification, broker reconciliation, or canonical cash-flow semantics.
+- FIFO accounting;
+- deterministic identities;
+- broker reconciliation;
+- tax-event construction;
+- canonical financial classification.
 
 > Power BI gets curated financial state. It does not need to discover FIFO accounting through DAX at 2 AM.
 
-## Why the contract registry matters
+## Meta helps inspection without replacing history
 
-Publication order, physical destination, grain, producer, and domain are explicit. The pipeline also checks that produced analytical outputs and registered contracts agree.
+Meta can expose current settings, contract information, and latest analytical context. Historical run/artifact truth stays in SQLite.
 
-A forgotten registry entry therefore fails loudly instead of quietly creating a shadow warehouse.
+That makes the warehouse useful to analysts without duplicating the Control Plane's job.
 
-## Additivity follows grain
-
-Monthly income can often be summed across months. Portfolio XIRR cannot be summed or averaged across instruments. Market values can aggregate at a snapshot date but not blindly across dates.
-
-The warehouse model therefore depends on financial semantics, not only database types.
-
-## A worked mental model
-
-When reading this part of the system, follow the same sequence every time:
-
-1. **Start with evidence.** Identify what was directly observed or configured.
-2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
-3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
-4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
-5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
-6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
-
-That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
-
-## Common misconceptions
-
-- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
-- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
-- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
-- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
-- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
-
-## Where the abstraction stops
-
-This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
-
-## Go deeper in `/docs`
+## Go deeper
 
 - [Warehouse Architecture](../docs/architecture/warehouse-architecture.md)
+- [Silver Data Contracts](../docs/reference/silver-data-contracts.md)
 - [Gold Data Contracts](../docs/reference/gold-data-contracts.md)
 
-## Continue the journey
+## Continue
 
-← **Previous:** [10 · FIRE & Planning](10-FIRE-and-Planning)
+← **Previous:** [10 · FIRE & Planning](10-FIRE-and-Planning)  
 **Next:** [12 · Reliability & Recovery](12-Reliability-and-Recovery) →

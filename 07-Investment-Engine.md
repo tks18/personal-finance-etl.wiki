@@ -1,297 +1,159 @@
 # 07 · Investment Engine
 
-The Investment Engine is where transaction evidence becomes stateful financial history. Purchases create acquisition lots. Sales consume those lots FIFO. Reconciliation can modify future reconstructed state. Benchmarks follow the timing of deployed capital. FX separates instrument economics from reporting-currency movement.
+The Investment Engine is where canonical transaction evidence becomes stateful portfolio history. Purchases create acquisition lots, sales consume them FIFO, broker observations challenge reconstructed state, market and FX evidence value the result, and performance is recomputed at the grain where it is actually meaningful.
 
-This is not simply a portfolio dashboard calculation. It is a reconstruction engine whose outputs become canonical evidence for performance, tax, wealth, and planning.
-
-## The chapter in one picture
+## The engine begins with canonical evidence
 
 ```mermaid
 flowchart LR
-    BUY["Purchase"] --> LOT["Acquisition Lot"]
-    LOT --> HOLD["Active Inventory"]
-    SALE["Sale"] --> FIFO["FIFO Consumption"]
-    HOLD --> FIFO
-    FIFO --> REAL["Realized Events"]
+    P["Canonical purchases"] --> Q["Investment Quant"]
+    S["Canonical sales"] --> Q
+    H["Observed holdings"] --> Q
+    M["Instrument master"] --> Q
+    PX["Market / benchmark / FX"] --> Q
 ```
 
-## Canonical investment evidence
+Quant does not own source parsing. By the time evidence arrives here, source-specific formats should already have been normalized into stable financial facts.
 
-**Canonical investment evidence** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Purchases create acquisition state
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-## Purchase to lot
-
-**Purchase to lot** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-## FIFO disposal
-
-**FIFO disposal** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **fifo disposal** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-```mermaid
-flowchart TD
-    SALE["One Sale"] --> L1["Lot A"]
-    SALE --> L2["Lot B"]
-    SALE --> L3["Lot C"]
-    L1 --> E1["Realized component"]
-    L2 --> E2["Realized component"]
-    L3 --> E3["Realized component"]
-```
-
-## Partial and multi-lot sales
-
-**Partial and multi-lot sales** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-## Holding periods
-
-**Holding periods** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-## Realized-event lineage
-
-**Realized-event lineage** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **realized-event lineage** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Broker reconciliation
-
-**Broker reconciliation** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-```mermaid
-flowchart LR
-    CAPITAL["Capital deployed"] --> REAL["Real asset"]
-    CAPITAL --> BM["Shadow benchmark"]
-    REAL --> ACTIVE["Active return"]
-    BM --> ACTIVE
-```
-
-## Benchmark shadow state
-
-**Benchmark shadow state** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-## XIRR and performance
-
-**XIRR and performance** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **xirr and performance** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Multi-currency attribution
-
-**Multi-currency attribution** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-## Quant-to-Tax handoff
-
-**Quant-to-Tax handoff** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-```mermaid
-flowchart LR
-    LOCAL["Local-currency economics"] --> INR["Reporting-currency economics"]
-    FX["FX movement"] --> INR
-    INR --> ATTR["Asset + FX attribution"]
-```
-
-## What the engine refuses to pretend
-
-**What the engine refuses to pretend** is easiest to understand as part of the wider investment engine story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **what the engine refuses to pretend** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## The investment engine is a state machine
-
-Vectorized dataframes are excellent for many transformations, but FIFO is inherently stateful. The meaning of the next sale depends on which lots remain after every previous event.
+A purchase creates a deterministic lot with quantity, acquisition basis, date, currency context, and benchmark shadow state.
 
 ```mermaid
 stateDiagram-v2
     [*] --> Empty
-    Empty --> Holding: buy
-    Holding --> Holding: buy
+    Empty --> Holding: purchase
+    Holding --> Holding: additional purchase
     Holding --> Holding: partial sale
     Holding --> Empty: full disposal
     Holding --> Holding: reconciliation
 ```
 
-That is why the implementation does not force every financial workload into one dataframe abstraction.
+The lot is not merely a copy of the purchase row. It is mutable reconstructed state derived from that evidence.
 
-## Partial disposal
+## FIFO makes chronology matter
 
-Suppose Lot A contains 100 units and a sale disposes 30.
+A sale walks the active lot inventory from oldest to newest. If the first lot cannot satisfy the sale quantity, consumption continues into later lots.
 
-The remaining lot is still Lot A economically. Its quantity falls to 70, and benchmark-shadow exposure is reduced proportionally. Creating a brand-new lot for the remainder would unnecessarily break continuity.
+Example:
 
-## Multi-lot disposal and tax state
+| Lot | Acquired | Available | Sale consumes |
+| --- | --- | ---: | ---: |
+| A | oldest | 50 | 50 |
+| B | next | 40 | 40 |
+| C | newest | 80 | 30 |
 
-Now suppose the sale needs 120 units while the oldest lot contains only 50. FIFO consumes the 50, then continues into the next lot. Each consumed component receives its own realized identity and holding-period classification.
+One sale of 120 units therefore produces three realized components.
 
-This matters because one sale can straddle long-term and short-term holding periods.
-
-## Benchmark shadow portfolios
-
-Every real capital deployment can create corresponding benchmark exposure. The comparison therefore preserves **when capital was deployed**, not merely whether two price series rose by different percentages.
-
-A benchmark is useful when it answers:
-
-> What would the same economic capital have done under the configured alternative?
-
-not:
-
-> What did an unrelated index do between two convenient dates?
-
-## XIRR is reconstructed, not averaged
-
-Money-weighted return depends on dated cash flows. Portfolio XIRR cannot be obtained by averaging security XIRRs.
-
-```text
-Portfolio XIRR
-= solve(portfolio-level dated cash flows + terminal value)
-
-not
-
-average(ISIN XIRR)
+```mermaid
+flowchart TD
+    SALE["Sale · 120"] --> A["Lot A · 50"]
+    SALE --> B["Lot B · 40"]
+    SALE --> C["Lot C · 30"]
+    A --> RA["Realized event A"]
+    B --> RB["Realized event B"]
+    C --> RC["Realized event C"]
 ```
 
-The same principle applies to higher-level groupings.
+That grain preserves acquisition date, holding period, disposed basis, local/INR economics, benchmark context, and indicative tax for each consumed lot.
 
-## Typed failure is better than fake zero
+## Partial disposal preserves acquisition continuity
 
-When XIRR inputs are invalid, undefined, or non-convergent, the system preserves that state rather than converting failure to `0%`.
+If 30 units are sold from a 100-unit lot, the remaining 70 still belong to the same acquisition lot. The quantity changes; the acquisition identity does not.
 
-Zero is a valid financial answer. “Could not calculate” is a different answer.
+This sounds obvious financially, but it is an important identity rule. Generating a new lot for the remainder would manufacture a new acquisition event that never happened.
 
-## FX makes one return become several questions
+## Reconciliation changes future state without inventing ordinary trades
 
-For foreign assets, reporting-currency performance combines:
+Broker quantity can disagree with transaction reconstruction. Quantity additions may require synthetic zero-cost state; removals consume reconstructed inventory without pretending a market sale occurred.
 
-- local asset movement,
-- FX translation,
-- interaction between the two.
+Cost-basis reconciliation is separate. It adjusts basis while preserving lot identity where appropriate.
 
-The system preserves local and INR economics so a strengthening asset and weakening currency do not collapse into one unexplained number.
+```mermaid
+flowchart LR
+    REC["Reconstructed holdings"] --> CMP{"Broker agrees?"}
+    OBS["Observed broker holdings"] --> CMP
+    CMP -->|yes| KEEP["Keep state"]
+    CMP -->|quantity gap| QEV["Quantity reconciliation"]
+    CMP -->|basis gap| BEV["Basis reconciliation"]
+    QEV --> FUT["Future FIFO state"]
+    BEV --> FUT
+```
 
-## The Quant-to-Tax boundary
+Reconciliation is therefore not a hidden cleanup step. It is part of the financial history of reconstructed state.
 
-Quant knows which lots were sold and what gain/loss was realized. Tax should consume that evidence, not independently reconstruct FIFO.
+## Benchmark shadow state follows capital deployment
 
-Two engines independently calculating the same realized gain would not be redundancy. It would be two competing truths wearing matching shirts.
+A useful benchmark comparison should reflect when capital entered the real investment.
 
-## A worked mental model
+The engine maintains shadow benchmark exposure corresponding to deployed capital and consumes it alongside real lots. That creates a comparison between actual investment economics and a configured alternative under comparable cash-flow timing.
 
-When reading this part of the system, follow the same sequence every time:
+```mermaid
+flowchart LR
+    CASH["Capital deployed"] --> REAL["Real investment lot"]
+    CASH --> BM["Benchmark shadow lot"]
+    REAL --> RET["Actual return"]
+    BM --> BRET["Benchmark return"]
+    RET --> ACTIVE["Active comparison"]
+    BRET --> ACTIVE
+```
 
-1. **Start with evidence.** Identify what was directly observed or configured.
-2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
-3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
-4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
-5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
-6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
+This is more meaningful than comparing two unrelated start/end price percentages.
 
-That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
+## XIRR respects cash-flow timing
 
-## Common misconceptions
+Money-weighted return is solved from dated cash flows. Instrument XIRRs cannot simply be averaged to create portfolio XIRR.
 
-- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
-- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
-- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
-- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
-- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
+```text
+portfolio cash flows
++ portfolio terminal value
+        ↓
+solve XIRR at portfolio grain
+```
 
-## Where the abstraction stops
+The implementation also preserves typed failure states such as invalid input, undefined result, and non-convergence rather than turning every failure into 0%.
 
-This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
+Zero is a return. “Could not calculate” is not.
 
-## Go deeper in `/docs`
+## FX attribution separates asset economics from currency economics
 
-- [Fifo And Realized Events](../docs/finance/fifo-and-realized-events.md)
-- [Investment Performance And Risk](../docs/finance/investment-performance-and-risk.md)
+For a foreign holding, INR performance reflects both the asset and the exchange rate.
 
-## Continue the journey
+```mermaid
+flowchart TD
+    LOCAL["Local asset return"] --> INR["INR result"]
+    FX["Currency movement"] --> INR
+    LOCAL --> ATTR["Asset contribution"]
+    FX --> ATTR
+    INR --> ATTR
+```
 
-← **Previous:** [06 · Financial Model](06-Financial-Model)
+The engine preserves local basis/value and INR basis/value so users can distinguish a good asset from a favorable currency move instead of giving both one mysterious P&L number.
+
+## Tax consumes Quant output because FIFO already happened here
+
+Realized investment gain belongs to Quant because FIFO determines which acquisition basis was consumed. Tax receives realized events and classifies/normalizes them for tax-facing analysis.
+
+Rebuilding gains inside Tax would create two financial authorities for the same disposal. Two engines independently calculating the same realized gain would not be redundancy. It would be two competing truths wearing matching shirts.
+
+## What the engine deliberately does not claim
+
+- Reconstructed historical holdings are not independent broker-certified history.
+- Reconciliation-origin lots are not ordinary observed purchases.
+- Indicative tax attached to disposal is not final statutory liability.
+- Benchmark performance is a modeled alternative, not proof that the investor could have achieved every modeled trade frictionlessly.
+
+Those limits make the analytics more credible, not less.
+
+## Go deeper
+
+- [Investment Data Model](../docs/finance/investment-data-model.md)
+- [FIFO and Realized Events](../docs/finance/fifo-and-realized-events.md)
+- [Investment Reconciliation](../docs/finance/investment-reconciliation.md)
+- [Performance and Risk](../docs/finance/investment-performance-and-risk.md)
+- [Multi-Currency and FX](../docs/finance/multi-currency-and-fx.md)
+
+## Continue
+
+← **Previous:** [06 · Financial Model](06-Financial-Model)  
 **Next:** [08 · Cash Flow & Wealth](08-Cash-Flow-and-Wealth) →

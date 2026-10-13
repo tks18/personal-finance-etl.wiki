@@ -1,264 +1,120 @@
 # 10 · FIRE & Planning
 
-FIRE sits at the end of the financial truth chain. It consumes reconciled current state, trailing savings and spending, investment wealth, and explicit assumptions. Deterministic planning answers baseline questions; Monte Carlo explores uncertainty.
+FIRE is the point where the system stops reconstructing what happened and starts exploring what **could** happen. That change in epistemic status matters. Historical holdings can be deterministically reconstructed from evidence; future wealth cannot.
 
-The simulation is intentionally richer than a single normal-return assumption: regimes can change, jumps can occur, inflation can move, employment can be disrupted, asset allocation can glide, and withdrawals can adapt. None of that turns simulation into prophecy.
+## Planning begins with current state, not assumptions
 
-## The chapter in one picture
+Before simulation, the engine derives deterministic planning metrics from current wealth, savings, spending, age, and configured FI assumptions.
 
 ```mermaid
-flowchart TD
-    STATE["Reconciled current state"] --> DET["Deterministic FI metrics"]
-    DET --> MC["Monte Carlo"]
-    MC --> DIST["Outcome distributions"]
-    DIST --> PLAN["Planning decisions"]
+flowchart LR
+    W["Current wealth"] --> DET["Deterministic FI layer"]
+    S["Savings / spending"] --> DET
+    A["Age / assumptions"] --> DET
+    DET --> COV["FI coverage / targets / runway"]
 ```
 
-## FIRE starts with current truth
+These metrics provide interpretable anchors before uncertainty enters the model.
 
-**FIRE starts with current truth** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Monte Carlo asks a different question
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+A deterministic projection asks “what happens under this assumed path?” Monte Carlo asks “what distribution of outcomes appears under this stochastic model?”
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+The output is therefore a probability distribution conditioned on assumptions, not a prediction of the user's future.
 
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
+## Market regimes create persistent environments
 
-## Deterministic planning
-
-**Deterministic planning** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
-
-## Why Monte Carlo exists
-
-**Why Monte Carlo exists** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **why monte carlo exists** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+The model allows returns/inflation characteristics to vary across market regimes with Markov transitions.
 
 ```mermaid
 stateDiagram-v2
     Bull --> Bull
     Bull --> Bear
-    Bull --> Stagnation
-    Bear --> Bull
+    Bull --> Stagflation
     Bear --> Bear
-    Bear --> Stagnation
-    Stagnation --> Bull
-    Stagnation --> Bear
-    Stagnation --> Stagnation
+    Bear --> Bull
+    Bear --> Stagflation
+    Stagflation --> Stagflation
+    Stagflation --> Bull
+    Stagflation --> Bear
 ```
 
-## Regime switching
+A transition matrix controls persistence and movement between states. Those probabilities are configuration assumptions, not secret forecasts extracted from tomorrow's newspaper.
 
-**Regime switching** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Jumps and fat tails make smooth paths less comfortable
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+Return processes can include volatility adjustments and jump events so simulated paths are not restricted to politely Gaussian behavior.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+That matters because long-horizon financial plans are often damaged by rare sequences, not average months.
 
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
+## Human-capital risk belongs in personal FIRE
 
-## Jumps and fat tails
-
-**Jumps and fat tails** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
-
-## Inflation
-
-**Inflation** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **inflation** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Human-capital risk
-
-**Human-capital risk** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
+For a working household, the ability to save is an asset-like input. Employment shocks can reduce contributions or require benefit coverage.
 
 ```mermaid
-flowchart LR
-    RETURNS["Market regimes"] --> PATH["Monthly path"]
-    JUMPS["Jump shocks"] --> PATH
-    INF["Inflation"] --> PATH
-    JOB["Human-capital shocks"] --> PATH
-    GLIDE["Glide path"] --> PATH
-    WD["Withdrawal rules"] --> PATH
+flowchart TD
+    JOB["Employment state"] --> SAVE["Savings capacity"]
+    SAVE --> PATH["Wealth path"]
+    SHOCK["Human-capital shock"] --> JOB
+    BENEFIT["Coverage / duration"] --> JOB
 ```
 
-## Glide paths and debt
+A portfolio-only simulation that assumes contributions arrive forever can be mathematically neat and personally unrealistic.
 
-**Glide paths and debt** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Asset allocation can evolve through time
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+Glide paths allow equity/debt allocation to change as FI approaches or after FI. A debt sleeve can also affect drawdown behavior.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
-
-## Adaptive withdrawals
-
-**Adaptive withdrawals** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **adaptive withdrawals** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Percentiles and success
-
-**Percentiles and success** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
-
-## Provenance and replay
-
-**Provenance and replay** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
-
-## What simulation cannot tell you
-
-**What simulation cannot tell you** is easiest to understand as part of the wider fire & planning story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-Simulation adds another category of truth: a stochastic path is neither observed evidence nor a deterministic forecast. It is a conditional scenario generated from a recorded state, model, rules, and seed. The useful output is a distribution of outcomes under those assumptions, not a date stamped with false certainty.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **what simulation cannot tell you** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Deterministic planning comes first
-
-Before Monte Carlo, the system can derive baseline planning state from current wealth, savings, spending, and FI assumptions. This creates interpretable anchors such as FI coverage and deterministic trajectory.
-
-Stochastic simulation then asks how uncertainty changes those conclusions.
-
-## Why regimes matter
-
-A stationary return distribution assumes the same statistical environment every month. Real financial planning often cares about clusters of strong, weak, or stagnant conditions.
-
-The Markov regime model allows state to persist or transition.
-
-```mermaid
-flowchart LR
-    BULL["Bull"] --> BULL
-    BULL --> BEAR["Bear"]
-    BEAR --> BEAR
-    BEAR --> STAG["Stagnation"]
-    STAG --> BULL
-```
-
-The transition matrix is a model assumption, not discovered prophecy.
-
-## Human-capital risk belongs in personal finance
-
-For a working household, savings capacity can be as important as portfolio return. Employment shocks can reduce or interrupt contributions, so the simulation models human-capital disruption rather than assuming savings arrive forever with Swiss-train punctuality.
-
-## Glide paths change the portfolio through time
-
-Pre-FI de-risking and post-FI allocation behavior allow the simulated portfolio to evolve instead of holding one static equity weight for decades.
+This means the simulation is not merely “sample one return and multiply wealth.” State evolves with time, regime, allocation, inflation, contributions, and withdrawals.
 
 ## Withdrawals can adapt
 
-Guyton-Klinger-style rules introduce conditional raises/cuts rather than assuming one perfectly rigid withdrawal path regardless of portfolio experience.
+Guyton-Klinger-style behavior introduces guardrails around withdrawals rather than assuming spending remains mechanically fixed regardless of portfolio experience.
 
-## Percentiles need directional interpretation
+Adaptive rules do not guarantee success. They model one way a real household might respond to changing portfolio conditions.
 
-For terminal wealth, a high percentile is “more wealth.” For months to FI, a high percentile can mean “takes longer.” Percentile labels should therefore be interpreted in the context of the metric, not as universally good/bad.
+## Inflation has its own path
 
-## Reproducibility is recorded context
+Nominal wealth is not enough for long-horizon planning. Inflation evolves stochastically within configured constraints and affects the real burden of spending and FI targets.
 
-A simulation run records seed and model/input fingerprints so the scenario can be replayed under a compatible implementation.
+```mermaid
+flowchart LR
+    RET["Returns"] --> PATH["Monthly wealth path"]
+    INF["Inflation"] --> PATH
+    JOB["Human capital"] --> PATH
+    GLIDE["Allocation glide"] --> PATH
+    WD["Withdrawal rules"] --> PATH
+    JUMP["Jump events"] --> PATH
+```
 
-That is different from claiming every future library/runtime combination will reproduce bit-identical floating-point paths forever.
+## Percentiles need metric-aware interpretation
+
+A high terminal-wealth percentile is favorable. A high percentile for months-to-FI may mean it took longer.
+
+The direction of “good” therefore depends on the metric. Percentile labels are statistical positions, not universal grades.
+
+## Simulation provenance matters because randomness is part of the input
+
+Runs record stochastic context such as seed and fingerprints so a simulation can be understood and replayed under compatible implementation/model context.
+
+This is different from deterministic financial identity. Two normal simulation runs are not supposed to produce identical paths merely because the starting wealth was the same.
+
+## What FIRE does not promise
+
+- Historical calibration does not make future distributions objectively true.
+- A high modeled success probability is not a guarantee.
+- Monte Carlo cannot repair stale prices, incorrect holdings, or broken cash-flow state.
+- Internal diagnostics can be richer than the subset currently published to Gold.
 
 > Monte Carlo can model uncertainty. It cannot absolve bad upstream financial state of its sins.
 
-## A worked mental model
+## Go deeper
 
-When reading this part of the system, follow the same sequence every time:
+- [FIRE Methodology](../docs/finance/fire-methodology.md)
+- [FIRE and Simulation Reference](../docs/configuration/fire-and-simulation-reference.md)
+- [Metrics and Methodology](../docs/finance/metrics-and-methodology.md)
 
-1. **Start with evidence.** Identify what was directly observed or configured.
-2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
-3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
-4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
-5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
-6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
+## Continue
 
-That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
-
-## Common misconceptions
-
-- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
-- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
-- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
-- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
-- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
-
-## Where the abstraction stops
-
-This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
-
-## Go deeper in `/docs`
-
-- [Fire Methodology](../docs/finance/fire-methodology.md)
-- [Fire And Simulation Reference](../docs/configuration/fire-and-simulation-reference.md)
-
-## Continue the journey
-
-← **Previous:** [09 · Tax Evidence & Planning](09-Tax-Evidence-and-Planning)
+← **Previous:** [09 · Tax Evidence & Planning](09-Tax-Evidence-and-Planning)  
 **Next:** [11 · Warehouse & Power BI](11-Warehouse-and-Power-BI) →

@@ -1,233 +1,150 @@
 # 05 · Evidence, Identity & Reconciliation
 
-Financial systems constantly face competing forms of truth. A path can change while a file remains the same artifact. Transaction history can reconstruct one holding quantity while a broker reports another. A stochastic run can be reproducible without being a deterministic financial identity.
+This chapter connects three ideas that are easy to document separately but much easier to understand together: **evidence says what was observed, identity preserves continuity, and reconciliation records disagreement between observed and reconstructed state.**
 
-This chapter connects three ideas that are easy to document separately but easier to understand together: **identity preserves continuity, evidence establishes what was observed, and reconciliation records disagreement without rewriting history.**
+## Identity exists because labels are unstable
 
-## The chapter in one picture
+File paths change. Display names change. Row ordering changes. Floating-point formatting changes. None of those should automatically create a brand-new economic event.
 
-```mermaid
-flowchart LR
-    OBS["Observed Evidence"] --> CMP["Compare"]
-    REC["Reconstructed State"] --> CMP
-    CMP -->|"agree"| KEEP["Keep state"]
-    CMP -->|"disagree"| EVT["Reconciliation Event"]
-    EVT --> FUT["Adjusted future state"]
-```
-
-## Identity is not a path
-
-**Identity is not a path** is easiest to understand as part of the wider evidence, identity & reconciliation story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-## Canonical financial IDs
-
-**Canonical financial IDs** is easiest to understand as part of the wider evidence, identity & reconciliation story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-## Observed versus reconstructed state
-
-**Observed versus reconstructed state** is easiest to understand as part of the wider evidence, identity & reconciliation story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **observed versus reconstructed state** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+Deterministic financial identities therefore begin with canonical fields, canonical serialization, and a namespace.
 
 ```mermaid
 flowchart LR
-    FIELDS["Canonical fields"] --> SER["Canonical serialization"]
-    SER --> HASH["SHA-256"]
-    HASH --> ID["Stable namespace ID"]
+    F["Identity-defining fields"] --> N["Normalize values"]
+    N --> S["Canonical serialization"]
+    S --> H["SHA-256"]
+    H --> ID["Namespace-prefixed ID"]
 ```
 
-## Quantity reconciliation
+The namespace matters because a purchase, sale, lot, realized event, reconciliation event, and tax event are different entities even when some fields overlap.
 
-**Quantity reconciliation** is easiest to understand as part of the wider evidence, identity & reconciliation story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Identity is not the same thing as provenance
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+A stable `Purchase_ID` answers “is this the same canonical purchase?” It does not by itself answer which source artifact and run produced the row.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-## Cost-basis reconciliation
-
-**Cost-basis reconciliation** is easiest to understand as part of the wider evidence, identity & reconciliation story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-## Synthetic state and provenance
-
-**Synthetic state and provenance** is easiest to understand as part of the wider evidence, identity & reconciliation story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **synthetic state and provenance** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Replay versus identity
-
-**Replay versus identity** is easiest to understand as part of the wider evidence, identity & reconciliation story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-```mermaid
-flowchart TD
-    PATH["File path changes"] --> IDA["Artifact identity preserved"]
-    IDA --> HIST["History continues"]
-    HIST --> BR["Bronze ownership migrates"]
-```
-
-## Common misconceptions
-
-**Common misconceptions** is easiest to understand as part of the wider evidence, identity & reconciliation story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-## Audit journey
-
-**Audit journey** is easiest to understand as part of the wider evidence, identity & reconciliation story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-A useful mental model is to separate **evidence that happened** from **state reconstructed from that evidence**. A purchase transaction is evidence. An active acquisition lot is reconstructed state. A broker quantity is independent observed state. A reconciliation event records the relationship between them. Treating all four as the same thing would make the model simpler and the audit trail much worse.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **audit journey** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Three identities that should never be confused
-
-The system deals with several kinds of identity:
-
-1. **Artifact identity**: continuity of source evidence across discovery and path changes.
-2. **Financial-event identity**: deterministic IDs for purchases, sales, lots, realized events, reconciliation events, and tax events.
-3. **Simulation identity/provenance**: fingerprints and seeds describing a stochastic run.
-
-They use related techniques, but they solve different problems.
-
-## A sale across multiple lots
-
-A single sale can consume several acquisition lots:
+That distinction is healthy:
 
 ```text
-Sale S1: 120 units
-    ├── 50 from Lot A
-    ├── 40 from Lot B
-    └── 30 from Lot C
+identity → continuity of the financial object
+provenance → history of how the object entered / changed in the system
 ```
 
-The economically useful result is not merely one aggregate gain. Each consumed lot can have a different acquisition date, basis, holding classification, FX context, and tax implication.
+Trying to make one identifier answer both questions usually creates brittle IDs or incomplete audit trails.
+
+## Purchases become lots, but those are not the same grain
+
+A purchase is transaction evidence. A FIFO lot is state created from that evidence.
+
+```mermaid
+flowchart LR
+    P["Purchase_ID"] --> L["LOT identity"]
+    L --> STATE["Active quantity + basis"]
+```
+
+A lot can later be partially consumed while retaining its identity. That continuity is useful because the economic acquisition remains the same even when its remaining quantity changes.
+
+## One sale can create several realized events
+
+Suppose a sale disposes 120 units:
+
+```text
+Lot A: 50 units
+Lot B: 40 units
+Lot C: 30 of 80 units
+```
+
+The sale is one transaction, but realization occurs at the intersection of sale and consumed acquisition lot.
 
 ```mermaid
 flowchart TD
-    S["Sale S1"] --> A["REALIZED(S1, Lot A)"]
-    S --> B["REALIZED(S1, Lot B)"]
-    S --> C["REALIZED(S1, Lot C)"]
+    S["Sale S1 · 120 units"] --> A["REALIZED(S1, Lot A) · 50"]
+    S --> B["REALIZED(S1, Lot B) · 40"]
+    S --> C["REALIZED(S1, Lot C) · 30"]
 ```
 
-Deterministic identity makes those components stable enough to audit and consume downstream.
+Those components can have different acquisition dates, holding periods, basis, FX context, benchmark state, and indicative tax consequences.
 
-## Reconciliation is a statement about disagreement
+This is why realized-event identity is not just `Sale_ID` with a nicer name.
 
-Suppose transaction history reconstructs 90 shares but the broker reports 100.
+## Reconstructed truth can disagree with observed truth
 
-The system has at least three possible bad choices:
+Now consider a different problem. Transaction history reconstructs 90 shares. The broker reports 100.
 
-- ignore the broker,
-- overwrite history until it magically produces 100,
-- invent an ordinary purchase that never happened.
+There are several tempting responses:
 
-Instead, reconciliation records that independent observed state disagrees with reconstruction and adjusts future reconstructed state explicitly.
+- trust history and ignore the broker;
+- overwrite history until it yields 100;
+- invent a normal purchase for the missing 10.
 
-That preserves both facts:
+All three destroy useful information.
 
-> **The history says 90. The broker says 100. The system knows those are not the same claim.**
+Reconciliation instead records the disagreement explicitly.
+
+```mermaid
+flowchart LR
+    TX["Transaction reconstruction: 90"] --> CMP{"Compare"}
+    BR["Broker observation: 100"] --> CMP
+    CMP --> EVT["Quantity reconciliation: +10"]
+    EVT --> FUT["Future reconstructed state: 100"]
+```
+
+The system can now say both things truthfully: history reconstructed 90, and independent broker evidence required a +10 correction.
 
 ## Quantity and cost basis are different disagreements
 
-Matching quantity does not imply matching basis. A broker can report the same 100 shares with a different acquisition value.
+A position can have the correct quantity and the wrong basis. That is not a quantity problem.
 
-Quantity reconciliation changes inventory. Cost-basis reconciliation changes the economic basis of that inventory. Combining them into one generic “adjustment” would destroy useful financial meaning.
+Quantity reconciliation changes inventory. Cost-basis reconciliation scales or adjusts the economic basis of existing state. Keeping those events separate makes later FIFO, tax, and audit interpretation far clearer.
 
-## Synthetic state is not source evidence
+## Synthetic state carries different evidence quality
 
-A reconciliation-origin lot can participate in future FIFO state, but its provenance remains different from an observed purchase. That distinction is essential for audit and tax interpretation.
+A reconciliation-origin lot may be necessary so future FIFO state matches observed holdings. But that lot was not observed as an ordinary purchase.
+
+That distinction should survive downstream. Tax and analytics can use the state while still knowing its provenance is different.
 
 > Reconciliation does not rewrite inconvenient history. That would make the numbers prettier and the evidence worse, which is an impressive trade if the goal is to lose trust.
 
-## A worked mental model
+## Replay is related to identity, but not identical
 
-When reading this part of the system, follow the same sequence every time:
+Deterministic identities make repeated reconstruction stable when the defining evidence is the same. Replay asks a wider question: can a recorded run be reconstructed from its saved context?
 
-1. **Start with evidence.** Identify what was directly observed or configured.
-2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
-3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
-4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
-5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
-6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
+Financial reconstruction and stochastic FIRE replay therefore use different concepts. A Monte Carlo seed/fingerprint describes a simulation context; it is not a purchase identity wearing a probabilistic hat.
 
-That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
+## A compact truth model
 
-## Common misconceptions
+```mermaid
+mindmap
+  root((Financial truth))
+    Observed
+      Source transactions
+      Broker holdings
+      Market prices
+      FX
+    Canonical
+      Purchases
+      Sales
+      Ledger facts
+    Reconstructed
+      Lots
+      Historical holdings
+      Valuations
+    Reconciled
+      Quantity corrections
+      Basis corrections
+    Estimated
+      Indicative tax
+      FIRE distributions
+```
 
-- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
-- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
-- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
-- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
-- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
+This vocabulary matters because later chapters rely on it. “Derived” is not a criticism. It is a statement about how the value came to exist.
 
-## Where the abstraction stops
+## Go deeper
 
-This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
-
-## Go deeper in `/docs`
-
-- [Deterministic Identity And Replay](../docs/architecture/deterministic-identity-and-replay.md)
+- [Deterministic Identity and Replay](../docs/architecture/deterministic-identity-and-replay.md)
+- [Identity and Grain Contracts](../docs/reference/identity-and-grain-contracts.md)
 - [Investment Reconciliation](../docs/finance/investment-reconciliation.md)
 
-## Continue the journey
+## Continue
 
-← **Previous:** [04 · Operational Truth](04-Operational-Truth)
+← **Previous:** [04 · Operational Truth](04-Operational-Truth)  
 **Next:** [06 · Financial Model](06-Financial-Model) →

@@ -1,188 +1,142 @@
 # 04 · Operational Truth
 
-Operational truth answers questions that analytical tables cannot: **what source existed, what changed, what was synchronized, which run acted on it, and what failed?** That history belongs to the SQLite Control Plane.
+Analytical tables answer financial questions. They are not good at remembering the operational story of how those answers came to exist. Personal Finance ETL gives that job to the SQLite Control Plane.
 
-This chapter teaches the Control Plane as a memory system. DuckDB can rebuild analytical state; the Control Plane explains how that state came to exist. Those are related responsibilities, but they are not interchangeable.
+## State is not history
 
-## The chapter in one picture
+Suppose two artifacts are currently synchronized:
+
+```text
+Artifact A: SYNCED
+Artifact B: SYNCED
+```
+
+Those rows look identical if only current state is visible. Their histories may be completely different:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Discovered
-    Discovered --> Pending
-    Pending --> Synced
-    Synced --> Changed
-    Changed --> Pending
-    Synced --> Removed
-    Pending --> Healed
-    Healed --> Synced
+    state "Artifact A" as A {
+      [*] --> DiscoveredA
+      DiscoveredA --> SyncedA
+    }
+    state "Artifact B" as B {
+      [*] --> DiscoveredB
+      DiscoveredB --> SyncedB
+      SyncedB --> ChangedB
+      ChangedB --> ReingestedB
+      ReingestedB --> SyncedAgainB
+    }
 ```
 
-## The Control Plane as memory
+Operational truth needs both current state and the events that produced it.
 
-**The Control Plane as memory** is easiest to understand as part of the wider operational truth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## The Control Plane owns the run lifecycle
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+A run exists before financial work begins. That gives every later log, artifact action, error, and synchronization decision a common execution identity.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+```mermaid
+stateDiagram-v2
+    [*] --> STARTED
+    STARTED --> RUNNING
+    RUNNING --> COMMITTING
+    COMMITTING --> SUCCESS
+    STARTED --> FAILED
+    RUNNING --> FAILED
+    COMMITTING --> FAILED
+```
 
-## Runs and snapshots
+`COMMITTING` matters because failure there is not equivalent to failure before durable work. The architecture therefore treats stale and failed runs as operational evidence, not just console noise.
 
-**Runs and snapshots** is easiest to understand as part of the wider operational truth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Artifact identity survives path changes
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Artifact registry
-
-**Artifact registry** is easiest to understand as part of the wider operational truth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **artifact registry** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+The Control Plane separates artifact identity from current path. This allows rename/move detection to preserve continuity when evidence remains the same.
 
 ```mermaid
 flowchart LR
-    SQLITE["SQLite Control Plane<br/>history + provenance"] --> PROJ["Current-state projection"]
-    PROJ --> DUCK["DuckDB Meta"]
-    DUCK --> BI["Inspection / BI context"]
+    P1["old/path/report.xlsx"] --> A["Artifact identity"]
+    A --> H["Historical events"]
+    P2["new/path/report.xlsx"] --> A
 ```
 
-## Payloads and events
+If path were identity, a rename would look like one deletion plus one unrelated new source. That would be technically easy and historically wrong.
 
-**Payloads and events** is easiest to understand as part of the wider operational truth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Payloads preserve what was observed
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+Operational provenance is stronger when the system can retain source payload relationships rather than only the latest analytical result. This is particularly important for evidence that later changes or disappears.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+The Control Plane therefore acts as the durable memory around the warehouse rather than a thin “last run” table.
 
-## Rename and removal
+## Bronze synchronization closes the operational loop
 
-**Rename and removal** is easiest to understand as part of the wider operational truth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+An artifact can be known operationally but missing analytically. For example, Control Plane state may say it was synchronized while the corresponding Bronze contribution is absent because of an interrupted or manually damaged analytical store.
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Synchronization and healing
-
-**Synchronization and healing** is easiest to understand as part of the wider operational truth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **synchronization and healing** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## SQLite savepoints
-
-**SQLite savepoints** is easiest to understand as part of the wider operational truth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Meta is a projection
-
-**Meta is a projection** is easiest to understand as part of the wider operational truth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## What operational truth does not mean
-
-**What operational truth does not mean** is easiest to understand as part of the wider operational truth story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **what operational truth does not mean** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Current state and historical truth answer different questions
-
-Suppose a file is currently `SYNCED`. DuckDB Meta can expose that current context. But the Control Plane can answer a richer set of questions: when was it first seen, when did it change, which run synchronized it, did it move, and did a healing event occur?
+Healing detects that disagreement and makes the artifact actionable again.
 
 ```mermaid
-flowchart LR
-    NOW["Current state"] --> META["DuckDB Meta"]
-    HISTORY["Historical lifecycle"] --> CP["SQLite Control Plane"]
-    CP --> NOW
+flowchart TD
+    CP["Control Plane: artifact says SYNCED"] --> CHECK{"Bronze contribution present?"}
+    CHECK -->|yes| OK["No action"]
+    CHECK -->|no| HEAL["Reset for replay / healing"]
+    HEAL --> INGEST["Normal synchronization path"]
 ```
 
-That is why Meta is a projection, not a second operational authority.
+The important design choice is that healing returns the system to the ordinary ingestion path. It does not create a secret second mechanism for reconstructing Bronze.
 
-## Event history matters because state alone loses causality
+## Virtual artifacts give external evidence the same operational grammar
 
-Two artifacts can both end in `SYNCED` while having very different histories:
+FX, benchmarks, and market history may originate from APIs rather than files. The system can materialize them as virtual artifacts so they still participate in identity, synchronization, lineage, and run history.
+
+That keeps “downloaded dynamically” from becoming “outside the provenance model.”
+
+## SQLite savepoints provide scoped atomicity
+
+Nested Control Plane operations use SQLite savepoints so a lower-level failure can roll back its own scoped work without destroying the outer transaction.
+
+This is useful, but the guarantee is deliberately narrow:
 
 ```text
-Artifact A
-DISCOVERED → SYNCED
-
-Artifact B
-DISCOVERED → SYNCED → CHANGED → REINGESTED → SYNCED
+SQLite savepoint atomicity
+        ≠
+SQLite + DuckDB distributed ACID
 ```
 
-A current-state table cannot explain that difference without event history.
+That distinction becomes critical in the recovery chapter.
 
-## Rename is a surprisingly good architecture test
+## Meta is a projection, not a rival authority
 
-A rename asks whether the system confuses *where evidence lives* with *what evidence is*. If content and identity continuity indicate the same artifact, the system can migrate provenance rather than manufacture a deletion and a brand-new financial source.
+DuckDB Meta exposes current context useful to analytics and inspection. It can contain current settings, contract information, or latest-run context.
 
-That protects downstream continuity while still recording that the observed path changed.
+Historical operational authority remains in SQLite.
 
-## Savepoints are scoped, not magical
+```mermaid
+flowchart LR
+    CP["SQLite history"] --> PROJ["Current projection"] --> M["DuckDB Meta"]
+```
 
-SQLite savepoints make nested Control Plane operations locally atomic. They do not create a distributed transaction with DuckDB. This distinction is important enough to repeat because “both sides use transactions” can sound stronger than the implementation really is.
+If the two disagree, the solution is not to choose whichever table is easier to query. Ownership determines which side is authoritative.
 
-## A worked mental model
+## Operational truth changes how debugging works
 
-When reading this part of the system, follow the same sequence every time:
+Without a Control Plane, debugging often starts at the final wrong number and works backward through logs that may no longer exist.
 
-1. **Start with evidence.** Identify what was directly observed or configured.
-2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
-3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
-4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
-5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
-6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
+With durable operational history, the investigation can ask:
 
-That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
+1. Which run produced the state?
+2. Which artifacts were actionable?
+3. Which artifact events occurred?
+4. Which extraction or synchronization failed?
+5. Did the system heal a prior inconsistency?
+6. Did failure happen before or during commit?
 
-## Common misconceptions
+That is a very different debugging posture. The system remembers enough of its own behavior to be interrogated later.
 
-- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
-- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
-- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
-- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
-- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
-
-## Where the abstraction stops
-
-This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
-
-## Go deeper in `/docs`
+## Go deeper
 
 - [Control Plane Artifact Lifecycle](../docs/architecture/control-plane-artifact-lifecycle.md)
 - [Control Plane Data Contracts](../docs/reference/control-plane-data-contracts.md)
+- [Reliability and Recovery](../docs/architecture/reliability-and-recovery.md)
 
-## Continue the journey
+## Continue
 
-← **Previous:** [03 · Follow the Data](03-Follow-the-Data)
+← **Previous:** [03 · Follow the Data](03-Follow-the-Data)  
 **Next:** [05 · Evidence, Identity & Reconciliation](05-Evidence-Identity-and-Reconciliation) →

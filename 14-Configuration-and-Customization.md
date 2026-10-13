@@ -1,183 +1,106 @@
 # 14 · Configuration & Customization
 
-Configuration is part of the financial model, not merely application plumbing. Runtime Settings describe where the system operates. FinancialRules describe how financial evidence is interpreted. FIRE and Monte Carlo parameters describe how future uncertainty is modeled.
+Personal Finance ETL is configuration-driven, but not all configuration has the same weight. A source path changes where the application reads data. A tax threshold changes financial interpretation. A Markov transition matrix changes the probability model used for FIRE.
 
-Changing a path and changing an LTCG threshold are both configuration edits, but they do not have remotely the same semantic consequences. This chapter teaches those boundaries and the safe customization model.
+Treating all three as “just TOML” would hide the most important distinction.
 
-## The chapter in one picture
+## Three configuration domains
 
 ```mermaid
 flowchart TB
     SET["Settings"] --> PHY["Physical execution"]
     RULES["FinancialRules"] --> SEM["Financial semantics"]
-    FIRE["FIRE / simulation rules"] --> STO["Stochastic behavior"]
-    PHY --> RUN["Run"]
+    FIRE["FIRE / Monte Carlo parameters"] --> STO["Stochastic behavior"]
+    PHY --> RUN["Run context"]
     SEM --> RUN
     STO --> RUN
 ```
 
-## Three configuration domains
+### Settings
 
-**Three configuration domains** is easiest to understand as part of the wider configuration & customization story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+Settings describe operational topology: source directories, database locations, discovery behavior, and related runtime concerns.
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+### FinancialRules
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+FinancialRules describe how evidence is interpreted: income/expense classifications, cash pools, investment mappings, tax categories, holding periods, macro fallbacks, allocation assumptions, and other domain policy.
 
-## Settings
+### FIRE / simulation parameters
 
-**Settings** is easiest to understand as part of the wider configuration & customization story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+The stochastic subtree controls regimes, jumps, volatility, inflation, human-capital shocks, glide paths, debt behavior, withdrawals, horizons, and iterations.
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## FinancialRules
-
-**FinancialRules** is easiest to understand as part of the wider configuration & customization story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **financialrules** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-```mermaid
-flowchart LR
-    CHANGE["Configuration change"] --> SNAP["Snapshot / fingerprint"]
-    SNAP --> OUT["Changed interpretation or output"]
-    OUT --> AUDIT["Auditable provenance"]
-```
-
-## Tax and investment semantics
-
-**Tax and investment semantics** is easiest to understand as part of the wider configuration & customization story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## FIRE parameters
-
-**FIRE parameters** is easiest to understand as part of the wider configuration & customization story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Snapshots and fingerprints
-
-**Snapshots and fingerprints** is easiest to understand as part of the wider configuration & customization story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **snapshots and fingerprints** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Safe customization
-
-**Safe customization** is easiest to understand as part of the wider configuration & customization story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Adding sources and contracts
-
-**Adding sources and contracts** is easiest to understand as part of the wider configuration & customization story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## What configuration cannot safely paper over
-
-**What configuration cannot safely paper over** is easiest to understand as part of the wider configuration & customization story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **what configuration cannot safely paper over** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Runtime settings and financial rules are different contracts
-
-A database path changes *where* the application operates. A tax holding threshold changes *what financial events mean*.
-
-Putting both into one undifferentiated config model would make operational and financial changes look equally harmless.
+These parameters change the modeled distribution of future wealth, not historical financial facts.
 
 ## Configuration participates in provenance
 
-Runs snapshot Settings and FinancialRules. Simulation provenance separately fingerprints relevant model/input context.
+Runs snapshot configuration context, and simulation execution fingerprints relevant model/rule/input state.
 
-That makes a configuration change explainable later.
+```mermaid
+flowchart LR
+    CFG["Configuration"] --> SNAP["Snapshot / fingerprint"]
+    SNAP --> RUN["Execution"]
+    RUN --> OUT["Financial / simulation output"]
+    SNAP --> AUDIT["Explain later"]
+```
 
-## Safe customization starts with ownership
+That makes “which rules produced this?” answerable after the current TOML has changed.
 
-Before changing behavior, ask:
+## Customization should begin with the type of change
 
-1. Is this a new source representation?
-2. Is it a new canonical financial concept?
-3. Is it a new presentation?
-4. Is it a financial-policy change?
-5. Is it a stochastic-model assumption?
+Before editing code, classify the requested change:
 
-Each answer has a different extension path.
+```mermaid
+flowchart TD
+    C["What changed?"] --> S{"New source representation?"}
+    S -->|yes| SRC["Source adapter / Bronze path"]
+    S -->|no| F{"New canonical financial concept?"}
+    F -->|yes| CAN["Transformation + contract + consumers"]
+    F -->|no| P{"New presentation?"}
+    P -->|yes| GOLD["Gold builder / contract"]
+    P -->|no| R{"Policy / assumption?"}
+    R -->|yes| CFG["FinancialRules / Settings"]
+```
 
-## Adding a source is not one file
+This prevents every customization from becoming “add another dataframe function and hope downstream discovers it.”
 
-A genuinely new source may touch discovery, extraction, Bronze registration, canonical transformation, identity, and downstream validation.
+## Adding a source crosses several boundaries
 
-Treating customization as “add another dataframe function” is how contract drift sneaks in wearing a fake moustache.
+A new source can require:
 
-## Validators and expectations
+- discovery/category recognition;
+- extraction;
+- Bronze registration/synchronization;
+- canonical transformation;
+- identity semantics;
+- downstream contract updates.
 
-Not every sensible financial invariant is currently enforced by Pydantic. The technical docs distinguish implemented validators from recommended semantic constraints. The Wiki carries the same honesty: configuration flexibility is not evidence that every combination is financially sensible.
+The developer docs specify the exact extension protocol. The Wiki's important lesson is that **source onboarding is a lifecycle, not a parser function**.
 
-## A worked mental model
+## Adding a Gold mart is a different change
 
-When reading this part of the system, follow the same sequence every time:
+Gold starts from already-canonical state. The key questions are grain, consumer, additivity, physical DDL, registry entry, publication order, and BI compatibility.
 
-1. **Start with evidence.** Identify what was directly observed or configured.
-2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
-3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
-4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
-5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
-6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
+It should not need a new source adapter merely because a new dashboard visual exists.
 
-That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
+## Validators should fail close to configuration
 
-## Common misconceptions
+Where configuration relationships are structurally invalid, failure should happen when the model loads rather than deep inside simulation or finance execution.
 
-- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
-- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
-- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
-- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
-- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
+Not every desirable cross-field invariant is currently enforced, which is why the technical reference distinguishes implemented validators from semantic expectations.
 
-## Where the abstraction stops
+## Customization should preserve authority
 
-This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
+A safe extension does not create a second authority for an existing concept. If Quant owns realized investment gains, a new report should consume them rather than recalculate FIFO. If the Control Plane owns artifact history, a plugin should not invent its own parallel lineage database.
 
-## Go deeper in `/docs`
+That rule prevents customization from slowly dissolving the architecture.
 
-- [Readme](../docs/configuration/README.md)
-- [Data Contract And Schema Evolution](../docs/developer/data-contract-and-schema-evolution.md)
+## Go deeper
 
-## Continue the journey
+- [Configuration Reference](../docs/configuration/README.md)
+- [Adding Data Sources](../docs/developer/adding-data-sources.md)
+- [Adding Transformations](../docs/developer/adding-transformations.md)
+- [Adding Gold Marts](../docs/developer/adding-gold-marts.md)
 
-← **Previous:** [13 · Engineering Decisions](13-Engineering-Decisions)
+## Continue
+
+← **Previous:** [13 · Engineering Decisions](13-Engineering-Decisions)  
 **Next:** [15 · Running & Exploring](15-Running-and-Exploring) →

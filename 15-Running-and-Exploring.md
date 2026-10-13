@@ -1,195 +1,101 @@
 # 15 · Running & Exploring
 
-The application exposes multiple control surfaces over one backend: the default desktop launcher, an explicit CLI mode, headless automation, snapshot/restore operations, and packaged documentation.
+After all the architecture, the application still needs to be usable. Personal Finance ETL exposes CLI and Desktop interfaces over the same backend so operating style can change without changing financial semantics.
 
-This chapter is the operational bridge between understanding the architecture and actually using it. It focuses on what a successful run does, what outputs appear, what the interfaces share, and where to look when the system refuses to proceed.
-
-## The chapter in one picture
+## Entry points
 
 ```mermaid
 flowchart LR
     CMD["shan-fin"] --> GUI["Desktop default"]
-    CMD --> CLI["cli subcommand"]
-    GUI --> API["PersonalFinanceEngine"]
-    CLI --> API
-    API --> PIPE["Pipeline / Snapshot / Restore"]
+    CMD --> CLI["shan-fin cli"]
+    GUI2["shan-fin-gui"] --> GUI
+    CLI --> API["PersonalFinanceEngine"]
+    GUI --> API
 ```
 
-## Entry points
+The default `shan-fin` entry point opens the Desktop interface. Terminal workflows use the explicit `cli` subcommand. `shan-fin-gui` provides a direct GUI launcher.
 
-**Entry points** is easiest to understand as part of the wider running & exploring story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Parseable configuration is not runnable configuration
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+Settings can be constructed with defaults, but the pipeline still validates required paths and dependencies before running.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+```text
+Pydantic model exists
+        ≠
+source environment is ready
+```
 
-## First-run prerequisites
+This distinction prevents “config loaded successfully” from being mistaken for “the application can find your financial evidence.”
 
-**First-run prerequisites** is easiest to understand as part of the wider running & exploring story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## What a run creates
-
-**What a run creates** is easiest to understand as part of the wider running & exploring story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **what a run creates** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+## A successful run creates coordinated state
 
 ```mermaid
 flowchart TD
-    CFG["Valid Settings + Rules"] --> RUN["Run"]
-    RUN --> SQLITE["SQLite Control Plane"]
-    RUN --> DUCK["DuckDB Warehouse"]
-    SQLITE --> NEXT["Next run / recovery"]
-    DUCK --> BI["Power BI / analysis"]
+    CFG["Settings + FinancialRules"] --> RUN["Run"]
+    RUN --> CP["SQLite Control Plane"]
+    RUN --> WH["DuckDB warehouse"]
+    CP --> NEXT["Operational memory for next run"]
+    WH --> BI["Power BI / analysis"]
 ```
 
-## CLI
+Future runs therefore begin with history: known artifacts, prior synchronization, previous runs, and persistent Bronze state.
 
-**CLI** is easiest to understand as part of the wider running & exploring story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## CLI is the automation surface
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+CLI options support configuration/rules selection, automatic/headless execution, cron-oriented behavior, documentation access, snapshots, and restores.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+Automation still uses the same engine. There is no “lite” financial pipeline hiding behind cron mode.
 
-## Desktop
+## Desktop is an orchestration surface, not a second backend
 
-**Desktop** is easiest to understand as part of the wider running & exploring story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+The Desktop app adds interaction, preferences, progress/status handling, and integrated documentation. Financial work remains in backend processes rather than being reimplemented in UI callbacks.
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+That separation also keeps long-running work from turning the interface into a frozen rectangle of regret.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+## Snapshots and restores are available from the same backend
 
-## Headless automation
+Whether initiated from CLI or Desktop, backup/recovery operations use the shared engine and the same coordinated database semantics described in the reliability chapter.
 
-**Headless automation** is easiest to understand as part of the wider running & exploring story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+## Documentation is packaged into the product
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+The docs manifest lets the application expose the same Markdown knowledge base used in the repository.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+```mermaid
+flowchart LR
+    MD["/docs Markdown"] --> MAN["docs/manifest.json"]
+    MAN --> CLI["CLI docs"]
+    MAN --> GUI["Desktop docs"]
+    MD --> GH["GitHub"]
+```
 
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **headless automation** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
-
-## Documentation portal
-
-**Documentation portal** is easiest to understand as part of the wider running & exploring story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## Snapshot and restore
-
-**Snapshot and restore** is easiest to understand as part of the wider running & exploring story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+Yes, the documentation architecture has an architecture. At this point resisting the recursion would only make it stronger. 😄
 
 ## When a run fails
 
-**When a run fails** is easiest to understand as part of the wider running & exploring story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
+The useful first question is not “which line threw?” but “which lifecycle stage owned the failure?”
 
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
+- configuration / source discovery;
+- extraction;
+- Bronze synchronization;
+- canonical transformation;
+- financial engine;
+- publication;
+- commit;
+- recovery.
 
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
+The Control Plane and logs preserve the context needed to narrow that search.
 
-| Question | Teaching lens |
-| --- | --- |
-| What is being protected? | The financial or operational meaning behind **when a run fails** |
-| What should remain explicit? | Authority, grain, provenance, and failure behavior |
-| What should not be inferred? | A stronger guarantee than the implementation actually provides |
+## Where to explore next
 
-## Where to go deeper
+If you want to **use** the application, Getting Started is the operational source of truth. If you want to **understand** a financial result, follow the Wiki chapter for that domain. If you want exact contracts or algorithms, drop into `/docs`.
 
-**Where to go deeper** is easiest to understand as part of the wider running & exploring story rather than as an isolated feature. The system keeps the boundary explicit because financial meaning becomes fragile when evidence, reconstruction, presentation, and operational history are allowed to collapse into the same layer.
-
-The practical question is not merely *can the software calculate this?* It is *what evidence supports the calculation, what grain does the answer describe, which component owns the interpretation, and can the result be explained after the fact?* Personal Finance ETL repeatedly favors explicit ownership over convenient ambiguity.
-
-This is also where the local-first design earns its complexity. The application can preserve source history, rebuild analytical state, and expose decision-ready outputs without outsourcing trust to a remote service. Local does not remove the need for architecture; if anything, it removes the excuse to hide the architecture behind somebody else's platform.
-
-## The entry-point model
-
-Running `shan-fin` without a subcommand opens the desktop interface. Terminal mode is explicit through `shan-fin cli`, while `shan-fin-gui` provides a direct desktop entry point.
-
-Both interfaces use the same backend engine.
-
-## A valid config is not merely parseable
-
-`Settings.from_toml()` can construct defaults when a file is missing, but full validation still requires real source and target paths.
-
-This is a useful distinction:
-
-```text
-model can be constructed
-        ≠
-environment is ready to run
-```
-
-## What the first successful run creates
-
-The run establishes or updates two coordinated stores:
-
-- SQLite Control Plane / raw operational state,
-- DuckDB Bronze/Silver/Gold/Meta analytical state.
-
-Future runs then have operational memory rather than starting from amnesia.
-
-## Automation
-
-CLI options support unattended execution patterns, including automatic mode and cron-oriented behavior. Headless operation still uses the same backend contracts; automation is not a separate lightweight pipeline.
-
-## Documentation is part of the product
-
-The packaged documentation catalog is available from CLI/Desktop. The same Markdown tree serves GitHub and the local application.
-
-Yes, the documentation explaining the architecture has an architecture. At this point resisting the recursion would only make it stronger.
-
-## A worked mental model
-
-When reading this part of the system, follow the same sequence every time:
-
-1. **Start with evidence.** Identify what was directly observed or configured.
-2. **Identify the canonical fact.** Determine how source-specific vocabulary is normalized.
-3. **Identify reconstructed state.** Ask whether the system inferred holdings, lots, valuations, classifications, or scenarios.
-4. **Find the independent challenge.** Broker state, cash balances, contract validation, or runtime checks may disagree with reconstruction.
-5. **Follow the provenance.** Determine which run, identity, event, rule snapshot, or simulation context explains the output.
-6. **Only then read the presentation.** Gold and Power BI are the end of the reasoning chain, not the beginning.
-
-That sequence is intentionally repetitive across the Wiki because it is the core habit that makes the architecture understandable.
-
-## Common misconceptions
-
-- **Derived does not mean observed.** Reconstructed state can be deterministic and still remain derived.
-- **A successful calculation is not automatically a trustworthy financial answer.** Grain, inputs, and ownership still matter.
-- **Current analytical state is not historical operational truth.** DuckDB Meta and the SQLite Control Plane answer different questions.
-- **Configuration is not harmless metadata.** Some settings change financial interpretation or stochastic behavior.
-- **Presentation is not authority.** A Power BI measure cannot repair upstream semantic ambiguity without creating a second model.
-
-## Where the abstraction stops
-
-This Wiki intentionally stops before physical column-by-column contracts, complete algorithms, and every validation branch. Those belong in `/docs`, where the implementation is specified precisely. The Wiki's job is to leave the reader with a correct mental model and enough vocabulary to read those specifications without getting ambushed by terminology.
-
-## Go deeper in `/docs`
+## Go deeper
 
 - [Quick Start](../docs/getting-started/quick-start.md)
-- [Cli And Desktop](../docs/getting-started/cli-and-desktop.md)
+- [CLI and Desktop](../docs/getting-started/cli-and-desktop.md)
+- [Configuration](../docs/configuration/README.md)
 
-## Continue the journey
+## Continue
 
-← **Previous:** [14 · Configuration & Customization](14-Configuration-and-Customization)
+← **Previous:** [14 · Configuration & Customization](14-Configuration-and-Customization)  
 **Next:** [16 · Project Journey & What's Next](16-Project-Journey-and-Whats-Next) →
