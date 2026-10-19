@@ -1,101 +1,131 @@
-# 09 · Tax Evidence & Planning
+# Tax Evidence & Planning
 
-The Tax Engine has a deliberately narrow job: turn tax-relevant household and investment evidence into a canonical event layer and decision-facing summaries. It is **not** a full statutory income-tax engine, and that boundary is one of its strengths.
+Tax is where financial evidence meets policy and where overconfidence becomes expensive.
 
-## Two evidence streams meet in Tax
+The project therefore treats Tax output as **evidence-driven assistance**, not a statutory oracle.
 
-```mermaid
-flowchart LR
-    HH["Household income ledger"] --> BASE["Tax event builder"]
-    Q["Quant realized events"] --> BASE
-    RULES["FinancialRules"] --> BASE
-    BASE --> EVT["f_Tax_Events"]
-    EVT --> GOLD["Tax Gold views"]
-```
+## Tax starts from canonical evidence
 
-Household evidence contributes non-investment tax events. Quant contributes realized investment events because FIFO and disposed basis have already been established there.
+The Tax engine consumes Tax-relevant activity from multiple financial domains.
 
-## Why investment exclusions are necessary
+Examples include:
 
-The household ledger can contain categories that resemble capital gains. If those rows and Quant realized events both enter Tax, one economic gain can be counted twice.
+- household ledger activity;
+- Tax credits / relevant records;
+- realized investment disposal events.
 
-FinancialRules therefore define investment-related STCG/LTCG exclusions for ledger evidence where Quant is authoritative.
-
-```mermaid
-flowchart TD
-    LEDGER["Ledger tax-like rows"] --> FILTER{"Investment realization already owned by Quant?"}
-    FILTER -->|yes| EX["Exclude from ledger tax evidence"]
-    FILTER -->|no| KEEP["Keep"]
-    QUANT["Quant realized events"] --> UNION["Canonical TaxEvents"]
-    KEEP --> UNION
-```
-
-This is a domain-ownership rule, not a convenience filter.
-
-## TaxEvents normalize evidence before summarizing it
-
-A canonical TaxEvent can carry classification, financial year, amount, taxability/method context, source identity, and evidence-quality status.
-
-The important move is that Gold summaries consume this normalized event universe rather than reinterpreting raw household or investment tables independently.
-
-## `CHECK_REQUIRED` and estimate availability are separate ideas
-
-An event can need human review while still carrying an indicative estimate.
-
-That is intentional. Evidence quality answers “how confident are we in classification/completeness?” Estimate availability answers “can the current methodology produce a useful planning amount?”
-
-Conflating those would either hide uncertainty or throw away useful information.
-
-## Tax lineage remains connected to investment history
+The important design choice is that investment Tax evidence comes from the **canonical realized-event reconstruction**, not from re-deriving gains independently inside the Tax layer.
 
 ```mermaid
 flowchart LR
-    BUY["Purchase"] --> LOT["FIFO lot"]
-    SALE["Sale"] --> REAL["Realized event"]
-    LOT --> REAL
-    REAL --> TAX["TaxEvent"]
-    TAX --> Y["Tax Year Summary"]
-    TAX --> B["Income Breakdown"]
-    TAX --> R["Tax Reconciliation"]
+    LED["Household canonical facts"] --> TE["TaxEvent normalization"]
+    CR["Tax credit evidence"] --> TE
+    REAL["FIFO realized events"] --> TE
+    TE --> CLASS["Classification / estimation"]
+    CLASS --> GOLD["Tax Gold summaries"]
 ```
 
-That lineage is one reason Tax should not recalculate investment gains. The economic event already has an authoritative history.
+## One realized investment event should not become two Tax events
 
-## The three Gold views answer different questions
+When multiple source surfaces describe related investment activity, the Tax model protects against double counting.
 
-- **Tax Year Summary**: what is the high-level tax-facing picture by financial year?
-- **Tax Income Breakdown**: what income/event categories drive that picture?
-- **Tax Reconciliation**: where does tax evidence require review or comparison?
+That is why ownership matters:
 
-These are planning and evidence views, not filing forms.
+```text
+Quant / investment domain
+    owns realized investment economics
 
-## What the engine deliberately does not model
+Tax domain
+    interprets realized events for Tax purposes
+```
 
-The current Tax Engine does not claim complete statutory treatment of every deduction, exemption, loss set-off, carry-forward rule, surcharge, cess, filing form, or jurisdictional edge case.
+Tax should not quietly rebuild FIFO because it prefers a slightly different answer.
 
-That is not an embarrassing TODO hidden in the basement. It is an explicit product boundary.
+## Classification can be confident or review-required
 
-A smaller evidence-first engine with visible limitations is more useful than a “complete tax calculator” whose completeness exists mainly in marketing copy.
+Not all evidence deserves an automatic final classification.
 
-## Tax is downstream, but it feeds wealth back
+The model can distinguish states such as:
 
-Tax does not end at a tax dashboard. Estimated exposure can inform after-tax wealth and planning.
+```text
+READY
+CHECK_REQUIRED
+```
+
+This is a healthy fail-closed pattern.
+
+When evidence is uncertain, the system should surface that uncertainty instead of inventing certainty because dashboards dislike amber cells.
+
+## Reconciliation uncertainty can flow into Tax
+
+Suppose a historical holding gap required a reconciliation lot with incomplete acquisition basis.
+
+A future sale consuming that lot may not have fully reliable realized-gain basis.
+
+The Tax layer should preserve that lineage/uncertainty.
 
 ```mermaid
 flowchart LR
-    REAL["Realized / unrealized investment state"] --> TAX["Tax evidence / estimates"]
-    TAX --> AT["After-tax wealth"]
-    AT --> FIRE["Planning"]
+    GAP["Missing historical basis"] --> REC["Reconciliation lot"]
+    REC --> SALE["Future FIFO sale"]
+    SALE --> TE["TaxEvent"]
+    TE --> REVIEW["Review / uncertainty semantics"]
 ```
 
-That makes Tax part of the financial state model without turning it into the owner of every financial calculation.
+That is much better than pretending zero basis was a factual acquisition price.
 
-## Go deeper
+## Indicative estimate ≠ statutory liability
 
-- [Tax Methodology](../docs/finance/tax-methodology.md)
-- [Financial Rules Reference](../docs/configuration/financial-rules-reference.md)
+The system can apply configured Tax methodology to produce useful planning estimates.
 
-## Continue
+Those outputs are useful for:
 
-← **Previous:** [08 · Cash Flow & Wealth](08-Cash-Flow-and-Wealth)  
-**Next:** [10 · FIRE & Planning](10-FIRE-and-Planning) →
+- understanding exposure;
+- preparing evidence;
+- spotting categories requiring review;
+- year-level planning.
+
+They are not positioned as a substitute for statutory filing, jurisdiction-specific interpretation, or professional review.
+
+The wording matters because the model boundary matters.
+
+## Tax Gold is presentation, not Tax authority
+
+Gold tables summarize Tax state for analysis.
+
+The financial meaning should already exist upstream.
+
+```mermaid
+flowchart LR
+    E["TaxEvents"] --> M["Tax methodology"]
+    M --> G["Gold summaries"]
+    G --> BI["Analytics / review"]
+```
+
+That keeps BI-friendly shapes from becoming a secret second Tax engine.
+
+## Tax closes the backward-looking story
+
+At this point the system has moved from evidence to historical financial interpretation:
+
+```text
+transactions / trades
+    ↓
+canonical facts
+    ↓
+reconstructed realized state
+    ↓
+Tax evidence
+    ↓
+indicative Tax interpretation
+```
+
+Now the direction changes.
+
+Instead of asking “what happened?”, the next chapter asks:
+
+> **Given current wealth and configured assumptions, what kinds of futures are plausible?**
+
+[[Next: FIRE & Planning →|10-FIRE-and-Planning]]
+
+For exact methodology and caveats, see the [Tax methodology specification](https://github.com/tks18/personal-finance-etl/blob/master/docs/finance/tax-methodology.md).

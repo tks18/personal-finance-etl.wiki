@@ -1,113 +1,179 @@
-# 11 · Warehouse & Power BI
+# Warehouse & Power BI
 
-By the time data reaches Power BI, the difficult financial semantics should already be resolved. The warehouse is designed to make that possible: Bronze preserves synchronized evidence, Silver publishes canonical facts, Gold publishes decision-facing marts, and Meta exposes current analytical context.
+By the time data reaches the analytical warehouse, the system has already done the hard semantic work.
 
-## The warehouse has four different jobs
+The warehouse exists to make that state **queryable, inspectable, and useful for analysis**.
+
+It should not become a second financial brain with different rules.
+
+## DuckDB is the analytical state store
+
+DuckDB is a strong fit because the workload is local, columnar, analytical, and often consumed by Power BI or exploratory queries.
+
+The warehouse is divided into four conceptual layers:
 
 ```mermaid
 flowchart LR
-    B["Bronze\nsource-shaped"] --> S["Silver\ncanonical"] --> G["Gold\ndecision-facing"] --> BI["Power BI"]
-    CP["Control Plane"] -. "current projection" .-> M["Meta"]
+    B["Bronze\nsource-shaped evidence"] --> S["Silver\ncanonical facts"]
+    S --> G["Gold\nanalytical presentation"]
+    G --> BI["Power BI / queries"]
+    M["Meta\ncurrent analytical context"] -. describes .-> B
+    M -. describes .-> S
+    M -. describes .-> G
 ```
 
-Treating these as mere medallion labels misses the point. Each layer has a different ownership contract.
+## Bronze: evidence memory
 
-## Bronze preserves source shape and synchronization provenance
+Bronze is persistent and source-shaped.
 
-Bronze is where persistent analytical evidence lives after ingestion. Its schema can follow extracted frames more dynamically than fixed Silver/Gold DDL because its job is to preserve synchronized source-shaped state, not present a universal canonical model.
+Its job is not to be beautiful.
 
-That flexibility is bounded by registry/source contracts and provenance columns.
+It exists so canonical analytics can be rebuilt without returning to every external source for every run.
 
-## Silver is where shared financial vocabulary becomes physical
+That gives the project a useful separation:
 
-Silver tables have fixed DDL and explicit grains. This is the layer where canonical purchases, sales, ledgers, masters, reconstructed state, and other shared facts become stable analytical contracts.
+```text
+external source availability
+!=
+ability to rebuild current analytics
+```
 
-A Silver table should be usable by multiple downstream consumers without each consumer reinterpreting source quirks.
+## Silver: canonical financial contracts
 
-## Gold is curated for decisions
+Silver contains normalized financial facts and dimensions.
 
-Gold does not mean “everything aggregated.” It means **consumer-facing analytical state with a clear grain and purpose**.
+This is where vendor-specific structure has been removed and stable grains become available to domain/analytical logic.
+
+Examples include canonical transactions, investment events, market data, and dimensions.
+
+Silver is where a field should mean the same thing regardless of which original file produced it.
+
+## Gold: decision-ready presentation
+
+Gold is shaped for consumption.
+
+It can summarize:
+
+- investment performance;
+- household wealth;
+- Tax evidence;
+- FIRE results;
+- portfolio views;
+- Power BI-friendly analytics.
+
+The key rule is:
+
+> **Gold presents financial meaning. It does not invent it.**
+
+A ratio, XIRR, or point-in-time state that is non-additive upstream does not become additive because a BI tool has a `SUM()` button.
+
+## Data contracts make the warehouse inspectable
+
+The project maintains declarative schemas and a registry that connects named datasets with expected producers, grains, and publication behavior.
+
+That means the warehouse can be understood as a contract surface rather than a pile of tables that happen to exist.
 
 ```mermaid
-mindmap
-  root((Gold))
-    Investment
-      Performance
-      Allocation
-      Tax exposure
-    Household
-      Cash flow
-      Wealth
-      Liquidity
-    Tax
-      Year summary
-      Breakdown
-      Reconciliation
-    FIRE
-      Planning
-      Monte Carlo
+flowchart LR
+    SCHEMA["Declarative schema"] --> REG["Contract registry"]
+    PROD["Producer"] --> REG
+    REG --> PUB["Publication"]
+    PUB --> VALID["Validation / completeness"]
 ```
 
-A metric that is easy to calculate but has no decision use does not automatically deserve a permanent Gold contract.
+## Current contract surface
 
-## The registry makes publication explicit
+The canonical catalog currently contains:
 
-The Data Contract Registry knows analytical contracts, producers, grains, and publication order. Publication checks both directions:
+- 20 Bronze contracts;
+- 24 Silver tables/contracts;
+- 22 Gold tables/contracts;
+- 6 Meta tables.
+
+The exact physical schemas belong in the Reference docs, not this teaching page.
+
+What matters here is the shape of responsibility.
+
+## Meta is current context, not historical operations
+
+DuckDB Meta is intentionally compact.
+
+It supports current analytical context.
+
+Historical operational provenance belongs in the SQLite Control Plane.
+
+That split keeps analytical querying simple without sacrificing audit history.
+
+## Why Power BI belongs downstream
+
+Power BI is excellent at:
+
+- slicing;
+- visualizing;
+- comparing;
+- exploring;
+- presenting.
+
+It should not be responsible for reconstructing FIFO lots, deciding Tax evidence, or resolving missing FX.
 
 ```mermaid
-flowchart TD
-    PROD["Produced tables"] --> EQ{"Equal contract universe?"}
-    REG["Registered tables"] --> EQ
-    EQ -->|yes| PUB["Publish"]
-    EQ -->|no| FAIL["Fail"]
+flowchart LR
+    ENG["Finance engine"] --> GOLD["Gold contracts"]
+    GOLD --> BI["Power BI semantic/report layer"]
 ```
 
-That prevents two common forms of drift: code starts producing an undocumented shadow table, or the registry promises a table that the engine silently stopped producing.
+That lets BI remain a consumer of financial truth instead of the place where truth is invented through increasingly heroic DAX.
 
-## Additivity follows grain, not convenience
+## Additivity matters
 
-Some measures can be summed. Others must be recomputed.
+Measures can be:
 
-- monthly income can aggregate across compatible periods;
-- snapshot market values aggregate across instruments at the same date;
-- XIRR must be recomputed from combined cash flows;
-- drawdown must be recomputed from the combined value path;
-- percentile distributions cannot be averaged into a new distribution.
+### Additive
 
-This is why BI receives curated financial semantics rather than a bag of numbers and a motivational speech.
+Safe to sum across the intended dimensions.
 
-## Power BI is deliberately thin
+### Semi-additive
 
-Power BI remains excellent at:
+Safe across some dimensions but not time.
 
-- visual composition;
-- slicing/filtering;
-- lightweight presentation measures;
-- interactive exploration.
+### Non-additive
 
-It is intentionally not authoritative for:
+Ratios, XIRR, CAGR, many point-in-time metrics.
 
-- FIFO accounting;
-- deterministic identities;
-- broker reconciliation;
-- tax-event construction;
-- canonical financial classification.
+The warehouse/documentation should preserve these semantics so downstream analysis does not accidentally create mathematically elegant nonsense.
 
-> Power BI gets curated financial state. It does not need to discover FIFO accounting through DAX at 2 AM.
+## Rebuildability is part of the design
 
-## Meta helps inspection without replacing history
+Because Bronze persists evidence and identities are deterministic, Silver and Gold can be rebuilt from known inputs and rules.
 
-Meta can expose current settings, contract information, and latest analytical context. Historical run/artifact truth stays in SQLite.
+This does not mean every future schema change is magically backward-compatible.
 
-That makes the warehouse useful to analysts without duplicating the Control Plane's job.
+It means the architecture has a **reconstruction path** rather than making current analytical tables the only surviving truth.
 
-## Go deeper
+## The warehouse is useful because the rest of the system is strict
 
-- [Warehouse Architecture](../docs/architecture/warehouse-architecture.md)
-- [Silver Data Contracts](../docs/reference/silver-data-contracts.md)
-- [Gold Data Contracts](../docs/reference/gold-data-contracts.md)
+The reason Power BI can feel simple is that complexity has already been handled upstream:
 
-## Continue
+```text
+identity
+reconciliation
+financial grain
+currency
+validity
+Tax evidence
+simulation provenance
+```
 
-← **Previous:** [10 · FIRE & Planning](10-FIRE-and-Planning)  
-**Next:** [12 · Reliability & Recovery](12-Reliability-and-Recovery) →
+Good analytical UX is often the reward for doing the ugly semantic work earlier.
+
+## But what happens when that work fails halfway through?
+
+The warehouse and Control Plane are separate stores with separate transactions.
+
+Files can disappear. Providers can fail. A commit can split. A restore can encounter a damaged archive.
+
+So the next chapter is about the machinery that keeps failure **truthful and recoverable**.
+
+[[Next: Reliability & Recovery →|12-Reliability-and-Recovery]]
+
+For exact table schemas, see the [Reference catalog](https://github.com/tks18/personal-finance-etl/tree/master/docs/reference).

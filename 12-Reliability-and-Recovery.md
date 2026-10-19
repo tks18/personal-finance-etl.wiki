@@ -1,118 +1,166 @@
-# 12 · Reliability & Recovery
+# Reliability & Recovery
 
-Reliability in Personal Finance ETL is not one `try/except` around the orchestrator. It is a collection of deliberately scoped guarantees: local transactions, SQLite savepoints, run-state persistence, stale-run handling, Bronze healing, worker failure propagation, snapshots, restore validation, and deterministic reconstruction.
+Reliability is not “the pipeline usually finishes.”
 
-## First: the uncomfortable transaction truth
+For this project, reliability means:
 
-SQLite and DuckDB each provide transactions. There is no distributed transaction coordinator spanning both.
+> **When something fails, the system can explain what became durable, what did not, and what recovery action is justified.**
 
-The orchestrator therefore has a commit sequence:
+That is a much stricter standard.
+
+## Failures happen at different boundaries
+
+A run can fail while:
+
+- discovering source artifacts;
+- reading a provider;
+- validating evidence;
+- transforming finance;
+- publishing DuckDB state;
+- recording Control Plane history;
+- creating a snapshot;
+- restoring databases.
+
+Those failures do not all have the same consequences.
+
+## Run lifecycle is explicit
+
+The application coordinates run start, execution, commits, failure, and teardown through a lifecycle component rather than scattering cleanup logic through domain code.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Started
+    Started --> Running
+    Running --> Committing
+    Committing --> Succeeded
+    Running --> Failed
+    Committing --> RecoveryRequired
+    Failed --> [*]
+    Succeeded --> [*]
+    RecoveryRequired --> [*]
+```
+
+The exact internal states are richer, but the principle is that **machine state should be structured**, not inferred from log wording.
+
+## Cross-store atomicity has limits
+
+SQLite and DuckDB have independent transaction engines.
+
+The application coordinates them carefully, but it does not claim universal distributed ACID semantics.
+
+That means a split commit can exist:
 
 ```mermaid
 sequenceDiagram
-    participant P as Pipeline
     participant D as DuckDB
-    participant S as SQLite
-    P->>D: BEGIN
-    P->>S: BEGIN
-    P->>D: analytical work
-    P->>S: operational provenance
-    P->>D: COMMIT
-    P->>S: COMMIT
-    Note over D,S: failure can occur between commits
+    participant S as SQLite Control Plane
+    participant L as Lifecycle
+
+    L->>D: commit analytical state
+    D-->>L: committed
+    L->>S: commit operational state
+    S--xL: failure
+    L->>L: mark recovery required
 ```
 
-If SQLite commit fails after DuckDB commits, the stores can temporarily diverge. The architecture relies on idempotency, operational history, and healing/convergence rather than claiming impossible distributed atomicity.
+Calling that “success with a warning” would make the logs happier and the architecture less honest.
 
-That limitation should be stated plainly because reliability begins where marketing language stops.
+## Recovery is about convergence
 
-## Savepoints make nested SQLite work safer
+The goal of recovery is not to erase the fact that failure happened.
 
-Within SQLite, nested Control Plane operations can use savepoints. A scoped failure can roll back its own changes while preserving the outer transaction.
+It is to bring durable stores back to a known, consistent state while preserving the history of what occurred.
 
-That is genuine atomicity, but only inside the SQLite boundary.
+That may involve:
 
-## Stale runs preserve uncertainty instead of pretending success
+- rollback where still possible;
+- replay from persistent evidence;
+- restoring snapshots;
+- repairing Bronze payload/state;
+- marking uncertain states for operator action.
 
-A process can disappear while a run is STARTED, RUNNING, or COMMITTING. On the next startup, stale-run handling can close or classify abandoned lifecycle state rather than leaving it permanently ambiguous.
+## Stale runs are operational evidence
 
-COMMITTING deserves special care because durable work may already have occurred.
+If the process exits unexpectedly, a run can remain open/stale.
 
-## Bronze healing is convergence, not magic rollback
+A future startup can detect that state and treat it as evidence requiring recovery/cleanup rather than silently pretending the previous run finished.
 
-Operational state can say an artifact was synchronized while the analytical contribution is missing. Healing makes the artifact actionable again so the normal synchronization path can restore consistency.
+This is one of those small features that becomes very attractive the first time a machine crashes mid-run.
+
+## Snapshots capture coordinated state
+
+Backup/snapshot logic captures the relevant database state into a validated archive.
+
+A safe snapshot process needs to think about:
+
+- SQLite/WAL behavior;
+- DuckDB checkpointing;
+- archive completeness;
+- staging;
+- verification;
+- restore installation order.
+
+“It’s just a ZIP” is not a recovery architecture. 😄
+
+## Restore is staged before replacement
+
+A robust restore does not immediately overwrite live databases with whatever happens to be inside an archive.
+
+Conceptually:
 
 ```mermaid
 flowchart LR
-    CP["Artifact history"] --> CHECK{"Bronze consistent?"}
-    CHECK -->|yes| OK["continue"]
-    CHECK -->|no| H["heal / reset"]
-    H --> REPLAY["normal replay"]
-    REPLAY --> CONSISTENT["converged state"]
+    ZIP["Snapshot archive"] --> VALID["Validate archive"]
+    VALID --> STAGE["Extract to staging"]
+    STAGE --> CHECK["Check expected databases"]
+    CHECK --> INSTALL["Install replacement state"]
+    INSTALL --> VERIFY["Verify / reopen"]
 ```
 
-This is a powerful pattern because recovery reuses normal deterministic machinery rather than inventing a special reconstruction universe.
+Staging gives the system a chance to reject a bad backup before live state is destroyed.
 
-## Worker failures must reach the parent
+## File locks and process boundaries matter
 
-Parallel investment or extraction work is useful only if failures remain visible. A worker exception cannot be allowed to vanish while the parent publishes a successful portfolio.
+Local-first does not mean single-operation-at-a-time by magic.
 
-The reliability contract therefore includes propagation and contextual error persistence, not just thread/process cleanup.
+The application uses locking/coordination to reduce conflicting operations around stateful resources.
 
-## Snapshots treat the databases as one recovery unit
+The important lesson is that local software still has concurrency and lifecycle problems. They are simply wearing less cloud branding.
 
-SQLite and DuckDB are backed up together because restoring only one can create incoherent application state.
+## Self-healing is constrained
 
-```mermaid
-flowchart TD
-    REQ["Snapshot request"] --> LOCK["Acquire production lock"]
-    LOCK --> CK["Checkpoint / SQLite backup"]
-    CK --> ARC["Create archive"]
-    ARC --> VAL["Validate archive"]
-    VAL --> PUB["Atomically publish snapshot"]
-```
+Where evidence exists to repair missing derived state, the application can heal/rebuild.
 
-The snapshot process cares about consistency, not merely whether two files can be zipped.
+Where evidence is insufficient, it should not invent it.
 
-## Restore distrusts the archive before touching production
-
-A restore candidate is staged and validated before production replacement. Archive traversal, unexpected structure, invalid databases, and other integrity problems are reasons to stop.
-
-> Recovery tooling handles some of the most sensitive files in the application, so “it's just a ZIP” is not a security model.
-
-## Replacement aims for all-new or all-old
-
-The restore flow preserves the current pair until the new pair is ready. If installation fails, partial restored state is removed and the prior pair is restored where possible.
-
-This is application-level recovery engineering. It should not be confused with filesystem or distributed-transaction guarantees the platform does not have.
-
-## Observability is part of recovery
-
-Execution logs, run errors, step durations, artifact events, and lifecycle status are useful not because dashboards enjoy telemetry, but because recovery decisions need context.
-
-A reliable system should be able to answer not only “did it fail?” but “where, with what durable state, and what should the next run do?”
-
-## Reliability is ultimately about convergence
-
-The strongest recurring pattern is:
+That distinction is the same philosophy used throughout finance:
 
 ```text
-preserve evidence
-→ fail visibly
-→ keep operational history
-→ replay deterministic work
-→ converge to coherent state
+recover from known evidence
+!=
+fabricate plausible state
 ```
 
-That philosophy is a better fit for two local databases than pretending every failure can be erased perfectly.
+## Reliability is really an architecture property
 
-## Go deeper
+The recovery story works because earlier architectural choices made it possible:
 
-- [Reliability and Recovery](../docs/architecture/reliability-and-recovery.md)
-- [Backup and Restore](../docs/architecture/backup-and-restore.md)
-- [Control Plane Artifact Lifecycle](../docs/architecture/control-plane-artifact-lifecycle.md)
+- persistent Bronze;
+- deterministic identities;
+- Control Plane history;
+- explicit lifecycle state;
+- separate authorities;
+- snapshots;
+- contract-driven publication.
 
-## Continue
+Reliability is not one “recovery module.”
 
-← **Previous:** [11 · Warehouse & Power BI](11-Warehouse-and-Power-BI)  
-**Next:** [13 · Engineering Decisions](13-Engineering-Decisions) →
+It is the consequence of the whole system being designed to admit that things can go wrong.
+
+## Which design decisions made this possible?
+
+Now that we have toured the system, the next chapter zooms out and asks why some choices were deliberately accepted over simpler alternatives.
+
+[[Next: Engineering Decisions →|13-Engineering-Decisions]]
+
+For detailed failure semantics, see the [Reliability & Recovery specification](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/reliability-and-recovery.md).

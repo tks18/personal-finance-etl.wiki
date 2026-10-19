@@ -1,106 +1,130 @@
-# 08 · Cash Flow & Wealth
+# Cash Flow & Wealth
 
-Investment analytics explain one part of financial life. Household finance needs a different model: money enters, leaves, moves between accounts, accumulates into assets, funds liabilities, and eventually meets market-valued investment state in net worth.
+Investment analytics are exciting.
 
-## The household ledger reconstructs movement
+Household cash flow is where the money actually comes from.
 
-Opening balances, income, expenses, and transfers are transformed into a ledger that can explain how balances evolve through time.
+This part of the model answers:
+
+> What did I earn, spend, transfer, own, owe, and accumulate over time?
+
+## Start with transaction meaning
+
+Household transaction evidence is normalized into financial categories such as:
+
+- income;
+- expense;
+- transfer;
+- asset/liability-related activity;
+- other classified household flows.
+
+The key is that classification is **economic**, not merely based on sign.
+
+A negative bank transaction can be an expense, an investment contribution, a transfer, or liability repayment depending on context.
+
+## Transfers preserve wealth
+
+A transfer changes location, not total household wealth.
 
 ```mermaid
 flowchart LR
-    O["Opening balances"] --> L["Ledger"]
-    I["Income"] --> L
-    E["Expenses"] --> L
-    T["Transfers"] --> L
-    L --> C["Calculated closing state"]
+    CASH["Cash account"] -->|transfer| INV["Investment account"]
+    NW1["Net worth before"] -. same economic wealth .-> NW2["Net worth after"]
 ```
 
-The ledger is not merely a transaction list. It is a state transition model.
+Misclassifying transfers is how dashboards end up proudly reporting impossible savings rates.
 
-## Transfers move liquidity without creating household P&L
+## Cash flow is period activity
 
-Internal transfers can be large and frequent. Counting them as income/expense would inflate both sides of household activity and distort savings rates.
-
-The model therefore preserves the movement while preventing it from manufacturing economic gain or loss.
-
-## Cash reconciliation challenges the ledger
-
-Calculated cash can be compared with observed cash state.
+Monthly/period cash flow is built from flows:
 
 ```text
-Opening Cash
-+ Income
-- Expenses
-± Investing / Financing movement
-± Transfer treatment
-= Calculated Closing Cash
+income
+- expense
+± other classified operating flows
+= period cash result
 ```
 
-Any residual becomes a diagnostic signal. A reconciliation difference can indicate missing evidence, classification issues, opening-balance problems, or timing mismatches.
+The exact analytics may be richer, but the mental model is activity over a period.
 
-The goal is not to force the residual to zero through creative arithmetic. The goal is to make the disagreement visible.
+## Wealth is point-in-time state
 
-## Book wealth and market wealth meet late
+Net worth is a stock measure.
 
-Household assets/liabilities can be represented through book-oriented state. Investments contribute market-valued state from Quant.
+Conceptually:
 
-```mermaid
-flowchart TD
-    BOOK["Household assets / liabilities"] --> NW["Net worth"]
-    CASH["Cash state"] --> NW
-    INV["Investment market value"] --> NW
-    NW --> AT["After-tax wealth"]
-    TAX["Tax exposure"] --> AT
+```text
+assets
++ investment market value
++ cash / owned value
+- liabilities
+= net worth
 ```
 
-This late join keeps responsibilities clean. Household code does not need to become a market-pricing engine.
+That means net worth should not be summed across months as though it were monthly income.
 
-## Wealth growth has more than one driver
+Grain and additivity matter just as much here as in investments.
 
-Closing wealth can increase because new money was saved or because existing assets changed in value.
+## Budgeting compares actual behavior with policy
+
+Budget rules live in financial configuration rather than being hard-coded into presentation logic.
 
 ```mermaid
 flowchart LR
-    OPEN["Opening wealth"] --> CLOSE["Closing wealth"]
-    SAVE["Net savings"] --> CLOSE
-    ORG["Organic / market growth"] --> CLOSE
+    ACT["Canonical expense activity"] --> CMP["Budget comparison"]
+    RULE["Budget policy"] --> CMP
+    CMP --> OUT["Budget analytics"]
 ```
 
-Separating those drivers prevents a strong market month from being mistaken for improved savings behavior, or vice versa.
+This keeps “what happened” separate from “what I intended to happen.”
 
 ## Liquidity is not the same as wealth
 
-A household can have high net worth and weak near-term liquidity. Cash pools and liquid assets therefore support different planning metrics from total wealth.
+A household can have high net worth and poor liquidity.
 
-That distinction feeds emergency-fund coverage, runway, and FIRE stress analysis.
+The system therefore benefits from distinguishing:
 
-## After-tax wealth is another lens, not a replacement
+- owned value;
+- investable value;
+- liquid/near-liquid value;
+- liabilities;
+- long-horizon assets.
 
-Market value answers what assets are worth before modeled disposal taxes. After-tax wealth asks what may remain after tax exposure under the application's methodology.
+This distinction becomes essential in FIRE planning.
 
-Both are useful. Replacing one with the other would hide information.
+A home may contribute to net worth while not being available to fund next month’s groceries unless the plan explicitly models monetization.
 
-## The household model becomes the launchpad for FIRE
+## Wealth connects backward and forward
 
-By the time FIRE runs, the system has already done the unglamorous work:
+Wealth is the bridge between historical finance and planning.
 
-- classify household flows;
-- reconstruct balances;
-- value investments;
-- reconcile state;
-- estimate relevant tax exposure;
-- calculate trailing savings/spending.
+```mermaid
+flowchart LR
+    HIST["Past income / expense / investing"] --> NOW["Current wealth state"]
+    NOW --> FI["Deterministic FI metrics"]
+    NOW --> SIM["Stochastic FIRE simulation"]
+```
 
-Only then does long-horizon planning begin.
+The current state is evidence-backed.
 
-> Monte Carlo is downstream of bookkeeping for a reason. Garbage in, Monte Carlo out is still garbage; it just has percentiles now.
+The forward projection is assumption-backed.
 
-## Go deeper
+## Portfolio wealth and household wealth remain distinct
 
-- [Cash Flow and Wealth](../docs/finance/cashflow-and-wealth.md)
-- [Metrics and Methodology](../docs/finance/metrics-and-methodology.md)
+Investment market value is part of household wealth, but the portfolio engine has deeper concepts such as acquisition basis, realized events, FX, and benchmarks that do not all belong in a household net-worth row.
 
-## Continue
+The model links domains without flattening them.
 
-← **Previous:** [07 · Investment Engine](07-Investment-Engine)  
-**Next:** [09 · Tax Evidence & Planning](09-Tax-Evidence-and-Planning) →
+## Why this chapter comes before Tax and FIRE
+
+Tax looks backward at financially relevant evidence.
+
+FIRE looks forward from current wealth and spending.
+
+Both depend on the household model, but they interpret it differently.
+
+The next chapter takes the backward-looking route first.
+
+[[Next: Tax Evidence & Planning →|09-Tax-Evidence-and-Planning]]
+
+For implementation-level household and wealth semantics, see [Cash Flow & Wealth](https://github.com/tks18/personal-finance-etl/blob/master/docs/finance/cashflow-and-wealth.md).

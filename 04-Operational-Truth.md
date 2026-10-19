@@ -1,142 +1,177 @@
-# 04 · Operational Truth
+# Operational Truth
 
-Analytical tables answer financial questions. They are not good at remembering the operational story of how those answers came to exist. Personal Finance ETL gives that job to the SQLite Control Plane.
+The warehouse answers:
 
-## State is not history
+> What analytical state exists now?
 
-Suppose two artifacts are currently synchronized:
+The Control Plane answers a different question:
 
-```text
-Artifact A: SYNCED
-Artifact B: SYNCED
-```
+> **What actually happened while producing it?**
 
-Those rows look identical if only current state is visible. Their histories may be completely different:
+Those are related questions, not interchangeable ones.
 
-```mermaid
-stateDiagram-v2
-    state "Artifact A" as A {
-      [*] --> DiscoveredA
-      DiscoveredA --> SyncedA
-    }
-    state "Artifact B" as B {
-      [*] --> DiscoveredB
-      DiscoveredB --> SyncedB
-      SyncedB --> ChangedB
-      ChangedB --> ReingestedB
-      ReingestedB --> SyncedAgainB
-    }
-```
+## Why DuckDB does not own operational history
 
-Operational truth needs both current state and the events that produced it.
+DuckDB is optimized for analytical state.
 
-## The Control Plane owns the run lifecycle
+Operational history needs different behavior:
 
-A run exists before financial work begins. That gives every later log, artifact action, error, and synchronization decision a common execution identity.
+- appendable run records;
+- artifact identity over time;
+- provider-request provenance;
+- event history;
+- synchronization summaries;
+- simulation records;
+- recovery context.
 
-```mermaid
-stateDiagram-v2
-    [*] --> STARTED
-    STARTED --> RUNNING
-    RUNNING --> COMMITTING
-    COMMITTING --> SUCCESS
-    STARTED --> FAILED
-    RUNNING --> FAILED
-    COMMITTING --> FAILED
-```
-
-`COMMITTING` matters because failure there is not equivalent to failure before durable work. The architecture therefore treats stale and failed runs as operational evidence, not just console noise.
-
-## Artifact identity survives path changes
-
-The Control Plane separates artifact identity from current path. This allows rename/move detection to preserve continuity when evidence remains the same.
+That authority lives in SQLite.
 
 ```mermaid
 flowchart LR
-    P1["old/path/report.xlsx"] --> A["Artifact identity"]
-    A --> H["Historical events"]
-    P2["new/path/report.xlsx"] --> A
+    CP["SQLite Control Plane\nhistorical operations"]
+    DDB["DuckDB\ncurrent analytical state"]
+
+    CP -->|run context| DDB
+    DDB -->|commit outcome| CP
 ```
 
-If path were identity, a rename would look like one deletion plus one unrelated new source. That would be technically easy and historically wrong.
+Neither database is a backup copy of the other.
 
-## Payloads preserve what was observed
+## The Control Plane remembers more than “run succeeded”
 
-Operational provenance is stronger when the system can retain source payload relationships rather than only the latest analytical result. This is particularly important for evidence that later changes or disappears.
+Its schema captures ten operational histories, including:
 
-The Control Plane therefore acts as the durable memory around the warehouse rather than a thin “last run” table.
+- runs;
+- artifact registry/history;
+- artifact-run events;
+- execution logs/errors;
+- external provider requests;
+- run synchronization summaries;
+- simulation runs.
 
-## Bronze synchronization closes the operational loop
+The important point is not the table count.
 
-An artifact can be known operationally but missing analytically. For example, Control Plane state may say it was synchronized while the corresponding Bronze contribution is absent because of an interrupted or manually damaged analytical store.
+It is that **operational behavior is queryable state**, not ephemeral log text.
 
-Healing detects that disagreement and makes the artifact actionable again.
+## Artifacts have a lifecycle
+
+An artifact can be:
+
+- newly discovered;
+- unchanged;
+- changed;
+- renamed;
+- missing;
+- repaired from retained payload;
+- synchronized to Bronze;
+- referenced by a run.
 
 ```mermaid
-flowchart TD
-    CP["Control Plane: artifact says SYNCED"] --> CHECK{"Bronze contribution present?"}
-    CHECK -->|yes| OK["No action"]
-    CHECK -->|no| HEAL["Reset for replay / healing"]
-    HEAL --> INGEST["Normal synchronization path"]
+stateDiagram-v2
+    [*] --> Discovered
+    Discovered --> Known: first registration
+    Known --> Unchanged: same evidence
+    Known --> Changed: content differs
+    Known --> Renamed: path changes, identity retained
+    Known --> Missing: source absent
+    Missing --> Known: returns / repaired
+    Changed --> Known: accepted + synchronized
 ```
 
-The important design choice is that healing returns the system to the ordinary ingestion path. It does not create a secret second mechanism for reconstructing Bronze.
+The lifecycle preserves continuity instead of treating every filename as a brand-new universe.
 
-## Virtual artifacts give external evidence the same operational grammar
+## Event vocabulary beats prose archaeology
 
-FX, benchmarks, and market history may originate from APIs rather than files. The system can materialize them as virtual artifacts so they still participate in identity, synchronization, lineage, and run history.
+Artifact-run events create an explicit vocabulary for what happened during a run.
 
-That keeps “downloaded dynamically” from becoming “outside the provenance model.”
+That makes later questions answerable without scraping logs:
 
-## SQLite savepoints provide scoped atomicity
+> Was this file skipped because it was unchanged?
 
-Nested Control Plane operations use SQLite savepoints so a lower-level failure can roll back its own scoped work without destroying the outer transaction.
+> Was it renamed?
 
-This is useful, but the guarantee is deliberately narrow:
+> Was the payload missing and repaired?
+
+> Did synchronization happen?
+
+Logs still matter for humans. Events matter for machines and audits.
+
+## Provider requests are evidence too
+
+Market/FX/provider integrations record request outcomes such as success, cached, empty response, partial failure, retry exhaustion, or invalid payload.
+
+That distinction prevents a dangerous equivalence:
 
 ```text
-SQLite savepoint atomicity
-        ≠
-SQLite + DuckDB distributed ACID
+“no data exists”
+!=
+“the provider failed to return data”
 ```
 
-That distinction becomes critical in the recovery chapter.
+Financially, those can lead to very different decisions.
 
-## Meta is a projection, not a rival authority
+## SQLite savepoints give scoped atomicity
 
-DuckDB Meta exposes current context useful to analytics and inspection. It can contain current settings, contract information, or latest-run context.
+Within SQLite work, savepoints let related operations fail/roll back together without throwing away unrelated transaction state.
 
-Historical operational authority remains in SQLite.
+That improves artifact lifecycle consistency.
+
+But it is important not to overclaim what this means.
+
+A SQLite savepoint does **not** make SQLite + DuckDB one distributed ACID transaction.
+
+## Cross-store commit state must remain truthful
+
+The run lifecycle tracks which stores were started and committed.
+
+Conceptually:
 
 ```mermaid
-flowchart LR
-    CP["SQLite history"] --> PROJ["Current projection"] --> M["DuckDB Meta"]
+stateDiagram-v2
+    [*] --> Started
+    Started --> DuckDBCommitted
+    Started --> SQLiteCommitted
+    DuckDBCommitted --> FullyCommitted: SQLite commit succeeds
+    SQLiteCommitted --> FullyCommitted: DuckDB commit succeeds
+    DuckDBCommitted --> RecoveryRequired: SQLite commit fails
+    SQLiteCommitted --> RecoveryRequired: DuckDB commit fails
+    FullyCommitted --> [*]
 ```
 
-If the two disagree, the solution is not to choose whichever table is easier to query. Ownership determines which side is authoritative.
+The exact implementation has more nuance, but the key teaching point is simple:
 
-## Operational truth changes how debugging works
+> **A split commit is not “success with a warning.” It is a distinct operational state.**
 
-Without a Control Plane, debugging often starts at the final wrong number and works backward through logs that may no longer exist.
+## Why Meta is still useful
 
-With durable operational history, the investigation can ask:
+If Control Plane owns historical truth, why keep DuckDB Meta?
 
-1. Which run produced the state?
-2. Which artifacts were actionable?
-3. Which artifact events occurred?
-4. Which extraction or synchronization failed?
-5. Did the system heal a prior inconsistency?
-6. Did failure happen before or during commit?
+Because analytics benefits from a compact view of current context:
 
-That is a very different debugging posture. The system remembers enough of its own behavior to be interrogated later.
+- current run identity;
+- current publication context;
+- current analytical metadata.
 
-## Go deeper
+Historical audit and current query convenience are different use cases.
 
-- [Control Plane Artifact Lifecycle](../docs/architecture/control-plane-artifact-lifecycle.md)
-- [Control Plane Data Contracts](../docs/reference/control-plane-data-contracts.md)
-- [Reliability and Recovery](../docs/architecture/reliability-and-recovery.md)
+## Operational truth makes recovery possible
 
-## Continue
+A recovery mechanism needs to know:
 
-← **Previous:** [03 · Follow the Data](03-Follow-the-Data)  
-**Next:** [05 · Evidence, Identity & Reconciliation](05-Evidence-Identity-and-Reconciliation) →
+- what started;
+- what committed;
+- what state is durable;
+- what evidence can be replayed;
+- what previous recovery attempts happened.
+
+Without structured operational history, recovery becomes educated guessing.
+
+And that leads directly into a deeper question:
+
+> If the system can replay and reconcile financial state, how does it know that two records across different runs refer to the **same economic event**?
+
+That is an identity problem.
+
+[[Next: Evidence, Identity & Reconciliation →|05-Evidence-Identity-and-Reconciliation]]
+
+For the exact schema and event lifecycle, see the [Control Plane specification](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/control-plane-artifact-lifecycle.md).

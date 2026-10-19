@@ -1,194 +1,205 @@
-# 02 · Architecture Tour
+# Architecture Tour
 
-The architecture is easiest to understand by asking **who owns which kind of truth**. Personal Finance ETL is not one giant pipeline where every module is equally authoritative. Operational history, synchronized source state, canonical financial facts, stateful investment reconstruction, decision marts, and presentation each have different owners.
+If the whole application were summarized as “ETL in, analytics out,” most of the interesting engineering would disappear.
 
-## Start with the whole system
+The architecture is really a set of **ownership boundaries** around different kinds of truth.
 
 ```mermaid
 flowchart TB
-    subgraph UI["Control surfaces"]
-        CLI["CLI"]
-        GUI["Desktop"]
-    end
+    PRES["Presentation\nCLI · Desktop · Docs UI"]
+    APP["Application\nuse cases · orchestration"]
+    DOM["Domain\nfinancial meaning"]
+    INF["Infrastructure\nSQLite · DuckDB · files · providers · recovery"]
+    CFG["Config\nvalidated runtime + financial policy"]
+    CON["Contracts\ncross-boundary messages"]
+    BOOT["Bootstrap\ncomposition root"]
 
-    API["PersonalFinanceEngine"]
-    ORCH["ETLOrchestrator"]
-
-    subgraph OP["Operational plane"]
-        CP["SQLite Control Plane"]
-        ART["Artifacts · runs · events · payloads"]
-    end
-
-    subgraph WH["Analytical plane · DuckDB"]
-        B["Bronze"]
-        S["Silver"]
-        G["Gold"]
-        M["Meta"]
-    end
-
-    subgraph EN["Financial engines"]
-        Q["Investment Quant"]
-        T["Tax"]
-        W["Wealth / FIRE"]
-    end
-
-    CLI --> API
-    GUI --> API
-    API --> ORCH
-    ORCH <--> CP
-    CP --> ART
-    ORCH --> B
-    B --> S
-    S --> Q --> T --> W
-    Q --> G
-    T --> G
-    W --> G
-    ORCH --> M
+    PRES --> APP
+    APP --> DOM
+    APP --> INF
+    APP --> CON
+    INF --> DOM
+    CFG --> APP
+    CFG --> DOM
+    BOOT --> PRES
+    BOOT --> APP
+    BOOT --> INF
 ```
 
-This diagram has two important axes. Vertically, evidence moves toward decisions. Horizontally, operational history remains separate from analytical state.
+## Domain: where finance means something
 
-## The application façade keeps interfaces honest
+The `domain/` package owns financial semantics.
 
-Both CLI and Desktop route through `PersonalFinanceEngine`. The interfaces can differ in interaction style without becoming separate financial applications.
+This is where concepts such as these belong:
+
+- household cash flow and wealth;
+- market/FX semantics;
+- investment lots;
+- valuation;
+- reconciliation;
+- performance;
+- Tax events;
+- FIRE calculations.
+
+The domain should not care whether a record came from Excel, SQLite, a broker API, or interpretive dance.
+
+Its job is to decide what the financial evidence **means**.
+
+## Application: where the work gets sequenced
+
+The application layer answers questions like:
+
+> What happens first?
+
+> Which service is called next?
+
+> What result crosses this use-case boundary?
+
+> How is a run lifecycle coordinated?
+
+It owns orchestration, not the financial formulas themselves.
+
+A useful mental split is:
+
+```text
+Domain      = what is true financially?
+Application = what sequence of work should happen?
+```
+
+That distinction is subtle until orchestration grows. Then it becomes the difference between maintainable workflows and a 900-line `run_everything_and_hope()` function.
+
+## Infrastructure: concrete machinery
+
+Infrastructure owns the things the financial model should not have to understand:
+
+- SQLite repositories;
+- DuckDB managers and publication;
+- filesystem access;
+- market/provider integrations;
+- snapshots and restore;
+- logging;
+- preferences.
+
+Infrastructure can **store** a Tax result. It does not own what the Tax result means.
+
+## Contracts: only where a boundary deserves a name
+
+The project does not put every type into one global `types.py` landfill.
+
+Cross-layer messages live in `contracts/` when multiple architectural surfaces need the same stable vocabulary, for example lifecycle and extraction results.
+
+Domain-native types stay with the domain that owns them.
+
+```mermaid
+flowchart LR
+    D1["Domain-native type"] --> D["Owning domain"]
+    X["Cross-boundary result"] --> C["contracts/"]
+    C --> A["Application"]
+    C --> I["Infrastructure"]
+```
+
+## Config: policy is not infrastructure
+
+Configuration has two broad jobs:
+
+1. tell the application where/how to run;
+2. tell the financial model which validated rules and assumptions to use.
+
+Those are different concerns, which is why financial rules deserve explicit models rather than being scattered string constants inside transforms.
+
+## Presentation: two interfaces, one engine
+
+CLI and Desktop are presentation surfaces over the same application behavior.
+
+They should not each contain their own finance engine.
+
+```mermaid
+flowchart LR
+    CLI["CLI"] --> F["PersonalFinanceEngine"]
+    GUI["Desktop"] --> F
+    F --> APP["Application services"]
+```
+
+That sounds obvious. Many applications discover this principle shortly after the second interface ships and both copies begin disagreeing. 😄
+
+## Bootstrap: concrete assembly happens once
+
+`bootstrap/container.py` is the composition root.
+
+It knows which concrete infrastructure implementations satisfy the dependencies required by application services.
+
+That keeps dependency assembly out of business logic.
+
+The important idea is not dependency injection as ceremony. It is **making object ownership visible**.
+
+## The engine facade
+
+Presentation code enters through a stable application-facing facade rather than reaching directly into warehouse managers, providers, or domain internals.
+
+That gives the product surfaces a smaller, more intentional API.
+
+## A run crosses several kinds of ownership
 
 ```mermaid
 sequenceDiagram
-    participant U as User
-    participant I as CLI / Desktop
-    participant A as PersonalFinanceEngine
-    participant P as ETLOrchestrator
-    U->>I: run / snapshot / restore
-    I->>A: backend request
-    A->>A: load + validate Settings / FinancialRules
-    A->>P: execute pipeline
-    P-->>A: status / result
-    A-->>I: callback / response
+    participant UI as CLI/Desktop
+    participant F as Engine Facade
+    participant O as Orchestrator
+    participant L as Lifecycle
+    participant D as Domain Work
+    participant I as Infrastructure
+
+    UI->>F: run pipeline
+    F->>O: execute use case
+    O->>L: start lifecycle
+    O->>I: acquire/persist evidence
+    O->>D: transform/reconstruct financial state
+    O->>I: publish analytical state
+    O->>L: commit/finalize
+    F-->>UI: typed result/status
 ```
 
-This boundary matters because configuration validation, process execution, snapshots, and restores should not develop UI-specific semantics.
+No single box “owns the pipeline.”
 
-## The operational plane remembers what happened
+The pipeline is the **composition of owned responsibilities**.
 
-SQLite owns historical operational truth: runs, artifact identities, artifact-run events, source payload relationships, logs, and errors.
+## Why the architecture is testable
 
-That information is inherently transactional and historical. It answers questions such as:
+The project has architecture tests that protect dependency direction and prevent retired package structures from quietly reappearing.
 
-- Was this artifact seen before?
-- Did it change or merely move?
-- Which run synchronized it?
-- Did a run die while committing?
-- Was missing Bronze state healed later?
+That matters because architectural diagrams are very persuasive right up until the first import violates them.
 
-DuckDB Meta can expose current analytical context, but it is not a substitute for that history.
+Executable boundaries turn architecture from taste into a regression surface.
 
-> DuckDB is excellent at analytical scans. It does not need a side hustle as an artifact historian.
+## Four planes are useful for mental navigation
 
-## The analytical plane rebuilds financial truth
-
-DuckDB contains four layers with different jobs:
+Another way to read the system is through four planes:
 
 ```mermaid
-flowchart LR
-    B["Bronze\nsource-shaped synchronized state"] --> S["Silver\ncanonical financial facts"]
-    S --> G["Gold\ndecision-facing marts"]
-    CP["Control Plane"] -. "current projection" .-> M["Meta"]
+flowchart TB
+    E["Evidence plane\nfiles · provider responses"]
+    F["Financial plane\ncanonical + reconstructed meaning"]
+    A["Analytical plane\nDuckDB · Gold · BI"]
+    O["Operational plane\nControl Plane · lifecycle · recovery"]
+
+    E --> F --> A
+    E -. provenance .-> O
+    F -. run context .-> O
+    A -. commit state .-> O
 ```
 
-Bronze is persistent because source synchronization is expensive and incremental. Silver and Gold are rebuilt from complete Bronze state because deterministic reconstruction is simpler than maintaining a web of incremental downstream mutations.
+The planes overlap during execution, but their authorities remain different.
 
-That is a deliberate trade-off: **incrementalize evidence synchronization, rebuild derived truth**.
+That becomes especially important in failure and replay.
 
-## Engine ordering is a financial contract
+## So where should we follow next?
 
-The specialized engines do not run in arbitrary order.
+Architecture tells us **who owns what**.
 
-```mermaid
-flowchart LR
-    CAN["Canonical Silver facts"] --> Q["Investment Quant"]
-    Q --> T["Tax"]
-    Q --> W["Wealth"]
-    T --> W
-    W --> F["FIRE / presentation"]
-```
+But it still does not show what happens to one real piece of evidence as it moves through the system.
 
-Quant owns FIFO and realized investment events. Tax consumes those realized events instead of reconstructing gains independently. Wealth combines household state with investment and tax-aware state. FIRE sits downstream because simulation is only as trustworthy as the current state it starts from.
+That is the next chapter.
 
-Reversing those dependencies would create competing authorities, not merely inconvenient code.
+[[Next: Follow the Data →|03-Follow-the-Data]]
 
-## Different compute models are allowed to coexist
-
-The project deliberately does not force every workload into one abstraction:
-
-| Workload | Natural model |
-| --- | --- |
-| Source normalization / joins / aggregations | Polars vectorized transformations |
-| FIFO lot consumption | Stateful Python objects / ordered lot state |
-| Monte Carlo paths | Numerical arrays / compiled simulation kernels |
-| Operational history | SQLite transactions |
-| Analytical serving | DuckDB |
-| BI presentation | Power BI |
-
-Architectural consistency does not mean using the same hammer on every screw because the hammer has a nice logo.
-
-## Contracts close the loop
-
-The Data Contract Registry defines the analytical publication universe. A producer cannot quietly create an unregistered Silver/Gold table, and a registered contract cannot simply vanish from output.
-
-```mermaid
-flowchart TD
-    P["Producer outputs"] --> C{"Matches registry?"}
-    R["Registered contracts"] --> C
-    C -->|yes| PUB["Publish"]
-    C -->|no| FAIL["Fail before incomplete warehouse becomes normal"]
-```
-
-This turns warehouse shape into an explicit system contract rather than an accidental consequence of whichever dictionary keys happen to exist today.
-
-## The transaction boundary is coordinated, not magical
-
-DuckDB and SQLite each provide local transactions. The orchestrator coordinates them, but there is no distributed transaction coordinator spanning both engines.
-
-The commit order creates a narrow failure window. Reliability therefore depends on truthful commit-state handling, idempotent reconstruction, and healing on the next run rather than pretending two local databases somehow acquired distributed ACID through optimism.
-
-That limitation becomes important later in [Reliability & Recovery](12-Reliability-and-Recovery).
-
-## A compact ownership map
-
-```mermaid
-mindmap
-  root((Ownership))
-    Control Plane
-      Run history
-      Artifact identity
-      Events
-      Errors
-    Bronze
-      Synchronized evidence
-    Silver
-      Canonical facts
-    Quant
-      FIFO
-      Realized events
-      Reconciliation
-    Tax
-      Tax-event normalization
-    Wealth / FIRE
-      Household state
-      Planning
-    Gold
-      Decision marts
-```
-
-If one idea from this chapter sticks, let it be this: **follow authority before following data movement**. The same row may appear in several representations, but only one layer should own its meaning at each stage.
-
-## Go deeper
-
-- [System Architecture](../docs/architecture/system-architecture.md)
-- [Warehouse Architecture](../docs/architecture/warehouse-architecture.md)
-- [Design Decisions](../docs/architecture/design-decisions.md)
-
-## Continue
-
-← **Previous:** [01 · Why This Exists](01-Why-This-Exists)  
-**Next:** [03 · Follow the Data](03-Follow-the-Data) →
+For implementation-level ownership and dependency rules, see the [Application & Dependency Architecture specification](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/application-and-dependency-architecture.md).

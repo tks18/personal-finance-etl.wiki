@@ -1,111 +1,179 @@
-# 13 · Engineering Decisions
+# Engineering Decisions
 
-The architecture is easier to evaluate when its trade-offs are visible. Personal Finance ETL makes several choices that are excellent for this workload and would be questionable if copied blindly into a different one.
+At this point the architecture can look inevitable.
 
-## Decision map
+It was not.
 
-```mermaid
-mindmap
-  root((Decisions))
-    Local-first
-      Privacy
-      Simpler operations
-    SQLite + DuckDB
-      Operational history
-      Analytical scans
-    Persistent Bronze
-      Incremental evidence
-      Rebuilt analytics
-    Deterministic IDs
-      Stable lineage
-    Explicit reconciliation
-      Preserve disagreement
-    Multiple compute models
-      Polars
-      Stateful FIFO
-      Numerical simulation
+Every major boundary represents a trade-off between simplicity, correctness, performance, explainability, and maintenance.
+
+This chapter collects the mental models behind the most important choices.
+
+## Why SQLite + DuckDB instead of one database?
+
+Because the workloads are different.
+
+```text
+SQLite
+    transactional operational history
+    small durable records
+    run/artifact/provider provenance
+
+DuckDB
+    analytical scans
+    columnar transformations
+    BI/query consumption
 ```
 
-## Local-first is a product boundary
+Using one database would reduce moving parts.
 
-Personal financial evidence is sensitive, the workload fits comfortably on one machine, and the main consumers are local applications and Power BI.
+It would also force one storage engine to serve two quite different definitions of “good workload.”
 
-That makes local-first a privacy and operational choice. It does not mean the design ignores production concerns. Transactions, locks, provenance, backup, restore, and schema contracts still matter.
+The split is worth the coordination cost because authority remains clear.
 
-The project simply refuses to add cloud infrastructure because architecture diagrams look more adult when they contain three managed services and a bill.
+## Why persistent Bronze?
 
-## SQLite and DuckDB have different strengths
+Alternative:
 
-Using two databases creates coordination complexity. The split earns its keep because their workloads differ sharply:
+> always reread every external source.
 
-| SQLite | DuckDB |
-| --- | --- |
-| transactional operational history | analytical scans |
-| artifact/run/event relationships | columnar warehouse |
-| savepoints | Silver/Gold publication |
-| provenance retention | Power BI serving |
+That is simpler conceptually but makes rebuildability depend on external files/providers remaining available and unchanged forever.
 
-One engine could theoretically host both. Separate ownership keeps the mental model cleaner.
+Persistent Bronze provides a local evidence memory.
 
-## Persistent Bronze, rebuilt analytics
+Trade-off: more storage and synchronization logic in exchange for reproducible analytical rebuilds.
 
-The pipeline incrementally synchronizes source evidence into Bronze, then rebuilds derived analytical layers from complete Bronze state.
+## Why deterministic identity instead of database-generated IDs?
 
-This trades some recomputation for simpler correctness.
+Database sequences are easy.
+
+They identify rows, not economic events.
+
+Deterministic identity lets the same canonical evidence remain recognizable across rebuilds.
+
+Trade-off: identity fields/normalization become a contract that must be evolved carefully.
+
+## Why reconstruction + reconciliation instead of trusting one source?
+
+Transactions provide lineage.
+
+Snapshots provide independent state observations.
+
+Neither is universally complete.
 
 ```mermaid
 flowchart LR
-    SRC["Changed evidence only"] --> B["Incremental Bronze"]
-    B --> FULL["Complete synchronized state"]
-    FULL --> REBUILD["Rebuild Silver / engines / Gold"]
+    T["Transaction history"] --> R["Reconstruction"]
+    S["Independent snapshot"] --> C["Reconciliation"]
+    R --> C
+    C --> STATE["Explainable corrected state"]
 ```
 
-At the current scale, that is a good bargain. A fully incremental downstream dependency graph would be faster in theory and much harder to reason about.
+Trade-off: more complex state handling in exchange for preserving both evidence streams.
 
-## Deterministic identities are preferred over positional identity
+## Why Polars lazy execution?
 
-Row number, file order, or current path are weak identities. Canonical serialization makes continuity depend on economic fields instead.
+Many transformations benefit from query optimization, projection pruning, and reduced intermediate materialization.
 
-The cost is stricter normalization and versioned identity semantics. The benefit is stable lineage across deterministic rebuilds.
+Trade-off: developers need to understand where materialization boundaries actually belong.
 
-## Reconciliation is explicit instead of destructive
+The project therefore treats `.collect()` as a decision, not a punctuation mark.
 
-When observed and reconstructed state disagree, the system records the correction. It does not silently mutate history until the numbers agree.
+## Why OOP and functional code together?
 
-That produces more concepts and more tables. It also preserves the reason the state changed.
+Stateful problems such as FIFO lots naturally benefit from objects that own lifecycle/invariants.
 
-## One compute abstraction does not rule them all
+Pure table transforms are often clearer as functions.
 
-Polars is excellent for vectorized transformations. FIFO is easier to express as ordered mutable lot state. Monte Carlo wants numerical arrays and compiled loops. SQLite wants transactions. Power BI wants curated columnar outputs.
+```text
+state + lifecycle + dependencies → object
+pure deterministic mapping       → function
+```
 
-Forcing all of those into one fashionable abstraction would reduce the number of technologies and increase the number of awkward compromises.
+Trade-off: the codebase does not get one fashionable paradigm to put on a sticker. Tragic. 😄
 
-## Gold is intentionally selective
+## Why typed contracts?
 
-The project has removed analytical metrics that no longer supported real decisions. A metric does not deserve permanent warehouse surface merely because it sounds quantitative.
+Stable cross-boundary structures deserve names.
 
-This is a useful maturity rule:
+Typed contracts improve:
 
-> **Compute when useful. Publish when useful. Delete when the maintenance cost outlives the decision value.**
+- discoverability;
+- static checking;
+- failure semantics;
+- refactor safety;
+- documentation.
 
-## Configuration is a semantic boundary
+Trade-off: some upfront ceremony in exchange for fewer mystery tuples and dictionary archaeology.
 
-FinancialRules allow classification, tax, portfolio, and planning assumptions to change without hard-coding personal semantics throughout the codebase.
+## Why fail closed for important missing evidence?
 
-But configuration is not an excuse to generalize everything. If two sources require genuinely different processing, hiding that difference behind fifty flags can be worse than an explicit adapter.
+A financial system can often compute *something* when evidence is incomplete.
 
-## Generalize from observed variation
+That does not mean it should.
 
-The project favors abstractions extracted from real workflows. That keeps extension points grounded in evidence rather than speculative frameworks.
+Examples include missing FX, incomplete required provider responses, malformed populated values, and uncertain Tax evidence.
 
-A universal broker interface designed before the second genuinely different broker appears is mostly architecture fan fiction.
+Trade-off: fewer “successful” runs, more truthful results.
 
-## Go deeper
+## Why keep reconstructed and observed state separate?
 
-- [Design Decisions](../docs/architecture/design-decisions.md)
-- [Development Guide](../docs/developer/development-guide.md)
+Because disagreement is information.
 
-## Continue
+If reconstruction is simply overwritten with observed state, the system loses the ability to explain the discrepancy.
 
-← **Previous:** [12 · Reliability & Recovery](12-Reliability-and-Recovery)  
-**Next:** [14 · Configuration & Customization](14-Configuration-and-Customization) →
+Trade-off: more reconciliation machinery in exchange for provenance.
+
+## Why separate financial rules from runtime settings?
+
+A path to a database and a Tax/FIRE assumption are both “configuration,” but they have different meaning.
+
+Financial rules deserve validated policy models and fingerprints because changing them changes financial outcomes.
+
+Trade-off: a more structured config model in exchange for explicit policy provenance.
+
+## Why one engine behind CLI and Desktop?
+
+Because presentation is not business logic.
+
+One application facade keeps the product surfaces consistent and reduces duplicated behavior.
+
+Trade-off: presentation code must respect boundaries rather than taking convenient shortcuts into infrastructure.
+
+## Why architecture tests?
+
+Because a dependency rule that lives only in documentation becomes optional during a hurried edit.
+
+Tests make the dependency model executable.
+
+Trade-off: some refactors must update explicit architecture expectations instead of silently drifting.
+
+## Why so much documentation?
+
+Because this project contains finance, data engineering, state machines, reconstruction, Tax, simulation, and recovery.
+
+The code proves behavior, but source alone is a poor place to reconstruct every cross-system reason months later.
+
+The documentation system deliberately separates:
+
+```text
+README = SHOW
+Wiki   = TEACH
+/docs  = SPECIFY
+Code   = PROVE
+```
+
+The trade-off is maintenance cost.
+
+The benefit is that knowledge does not disappear into commit history.
+
+## The design principle underneath all of these
+
+Most choices follow one rule:
+
+> **Preserve distinctions that matter financially or operationally, even when flattening them would make the code look simpler.**
+
+The next chapter shows where that philosophy appears in configuration and safe customization.
+
+[[Next: Configuration & Customization →|14-Configuration-and-Customization]]
+
+For the detailed decision catalog, see [Design Decisions](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/design-decisions.md).

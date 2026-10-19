@@ -1,163 +1,190 @@
-# 03 · Follow the Data
+# Follow the Data
 
-Architecture diagrams become much easier to trust once one piece of evidence is followed from disk to decision. This chapter traces that journey and focuses on the moments where the **meaning** of the data changes.
+The easiest way to understand the system is to stop thinking in packages for a moment and follow one piece of evidence.
 
-## Stage 1: discovery asks what exists, not what it means financially
+Imagine a broker statement appears in the configured source folder.
 
-The run begins by establishing operational context before financial transformations start. Source discovery enumerates configured evidence and compares it with the Control Plane's historical artifact registry.
+What happens next?
+
+## Stage 1: discovery asks “what changed?”
+
+The application does not blindly rebuild the world because a folder exists.
+
+It discovers artifacts, computes/uses stable file evidence, compares them with known history, and classifies what is new, changed, renamed, missing, or already known.
 
 ```mermaid
 flowchart LR
-    FS["Configured source locations"] --> D["Discovery"]
-    D --> CMP["Compare with artifact history"]
-    CMP --> NEW["new"]
-    CMP --> CHG["changed"]
-    CMP --> SAME["unchanged"]
-    CMP --> MOVE["renamed / moved"]
-    CMP --> MISS["missing / removed"]
+    F["File discovered"] --> H["Hash / identity"]
+    H --> CP["Compare with Control Plane"]
+    CP --> C{"Classification"}
+    C -->|new/changed| A["Actionable"]
+    C -->|unchanged| S["Skip/reuse"]
+    C -->|rename| R["Preserve continuity"]
 ```
 
-A path is therefore an observation about location. It is not automatically the identity of the evidence.
+The goal is incremental processing **without losing historical provenance**.
 
-## Stage 2: actionable artifacts are extracted
+## Stage 2: Bronze preserves source-shaped evidence
 
-Only evidence requiring work should be extracted. Unchanged artifacts can remain represented by already-synchronized Bronze state.
+Bronze is intentionally close to the source.
 
-Extraction still preserves source semantics. A broker quantity column remains broker evidence at this point; it has not yet become a canonical holding or FIFO lot.
+It does not need to be pretty.
 
-Dynamic sources such as FX, benchmark, and US-market history add another wrinkle: extraction may synthesize virtual artifacts from provider responses so external evidence can enter the same operational lineage model as files.
+Its job is to preserve evidence in a form the analytical rebuild can use later.
 
-## Stage 3: Bronze is the persistent synchronization boundary
+That gives the application two useful properties:
+
+- repeated analytical work does not require rereading every external source;
+- canonical logic can evolve while raw evidence remains available.
+
+Bronze is therefore less “first transform layer” and more **evidence memory**.
+
+## Stage 3: Silver gives evidence a canonical financial meaning
+
+Silver is where source-specific shapes become stable financial facts.
+
+Examples include:
+
+- normalized household transactions;
+- investment purchases/sales;
+- market observations;
+- FX observations;
+- masters/dimensions.
 
 ```mermaid
-sequenceDiagram
-    participant C as Control Plane
-    participant E as Extractor
-    participant B as Bronze
-    C->>E: actionable artifacts
-    E->>B: source-shaped frames + provenance
-    B->>B: replace / upsert according to contract
-    B-->>C: synchronized artifact state
+flowchart LR
+    B1["Broker A columns"] --> N["Canonical transform"]
+    B2["Broker B columns"] --> N
+    H["Household source"] --> N2["Household canonical transform"]
+    N --> S["Silver financial facts"]
+    N2 --> S
 ```
 
-Bronze exists to answer a practical question: **what complete source-shaped state is currently synchronized?**
+This is where the system says:
 
-This is why Bronze is persistent while later layers are rebuilt. Re-reading thousands of unchanged artifacts every run would waste time; incrementally mutating every derived financial table would create far more correctness machinery.
+> I no longer care what the vendor called the field. I care what the transaction *means*.
 
-## Stage 4: canonical transformation changes vocabulary
+## Stage 4: domain engines reconstruct state
 
-Bronze columns reflect vendors and source systems. Canonical transformations turn those shapes into financial concepts shared by the rest of the application.
+Not every important financial fact is directly observable.
 
-For example:
+A sale statement does not necessarily tell me:
+
+- which historical acquisition lots were consumed;
+- what realized gain belongs to each lot;
+- what the remaining book basis is;
+- what reconstructed holding state should exist on every prior valuation date.
+
+Those are reconstructed by deterministic domain algorithms.
+
+```mermaid
+flowchart LR
+    P["Canonical purchases"] --> FIFO["FIFO state"]
+    S["Canonical sales"] --> FIFO
+    FIFO --> LOTS["Open lots"]
+    FIFO --> REAL["Realized events"]
+    LOTS --> VAL["Valuation / performance"]
+```
+
+That distinction matters: reconstructed state is **derived from evidence**, not independently observed.
+
+## Stage 5: reconciliation brings independent observations back in
+
+Later broker holdings can be compared with reconstructed holdings.
+
+If they disagree, the application does not simply choose whichever number is more convenient.
+
+It emits reconciliation evidence and, where appropriate, explicit adjustment state.
+
+This preserves the difference between:
 
 ```text
-broker-specific purchase row
-        ↓
-canonical purchase fact
-        ↓
-deterministic Purchase_ID
-        ↓
-Quant acquisition lot
+what transactions imply
+vs
+what an independent snapshot observed
 ```
 
-The important transformation is semantic, not cosmetic. A canonical purchase must have a defined grain, normalized dates/numerics, instrument identity, currency context, and enough provenance for downstream reconstruction.
+That difference is financially useful information.
 
-## Stage 5: specialized pipelines enrich evidence
+## Stage 6: Gold turns canonical state into decision surfaces
 
-Some domains require evidence that does not arrive as a ready-made canonical table.
+Gold datasets are designed for analysis and presentation.
 
-US investments are the clearest example. Where reliable historical daily broker holdings are unavailable, the system reconstructs historical market state from transaction chronology plus market observations.
+Examples include:
 
-```mermaid
-flowchart TD
-    TX["US buys / sells"] --> SPINE["Daily holdings spine"]
-    PX["Historical prices"] --> ASOF["Backward-only as-of join"]
-    FX["Historical FX"] --> ASOF
-    SPINE --> ASOF
-    ASOF --> HIST["Reconstructed historical market state"]
-```
+- portfolio summaries;
+- wealth analytics;
+- Tax summaries;
+- FIRE outputs;
+- BI-friendly marts.
 
-Backward-only joins are a causality rule: yesterday's valuation cannot use tomorrow's price simply because it is nearby in the table.
-
-## Stage 6: Quant turns canonical transactions into state
-
-Canonical purchase/sale facts are evidence. Active FIFO lots and realized events are reconstructed state.
-
-That distinction is essential:
+Gold should **present** financial meaning rather than invent a second version of it.
 
 ```mermaid
 flowchart LR
-    P["Purchase facts"] --> LOT["Active lots"]
-    S["Sale facts"] --> FIFO["FIFO consumption"]
-    LOT --> FIFO
-    FIFO --> R["Realized events"]
-    OBS["Broker holdings"] --> REC["Reconciliation"]
-    LOT --> REC
-    REC --> LOT2["Adjusted future lot state"]
+    S["Silver facts"] --> D["Domain calculations"]
+    D --> G["Gold marts"]
+    G --> BI["Power BI"]
+    G --> UI["CLI/Desktop summaries"]
 ```
 
-The investment engine does not overwrite history when broker observations disagree. It records reconciliation and changes future state explicitly.
+## Stage 7: Meta stores current analytical context
 
-## Stage 7: Tax consumes financial evidence, not raw broker semantics
+DuckDB Meta contains current analytical context about the most recent warehouse state.
 
-Tax receives household ledger evidence and Quant realized investment events. Investment-related ledger categories are excluded where Quant already owns realization, preventing the same economic gain from entering twice.
+It is not the full operational history.
 
-The result is a canonical TaxEvent universe with evidence-quality semantics and indicative estimates.
+That distinction is easy to miss because both kinds of metadata sound like “run information.”
 
-## Stage 8: Wealth combines domains late
+The Control Plane exists precisely because historical operations deserve a different authority.
 
-Household book state and investment market state are allowed to remain separate until wealth needs both.
+## The data journey has two parallel stories
 
-That keeps the household ledger from becoming an investment valuation engine and keeps Quant from owning ordinary household accounting.
+Every run produces:
 
-```mermaid
-flowchart LR
-    HH["Household ledger / assets / liabilities"] --> NW["Net worth"]
-    INV["Investment market + after-tax state"] --> NW
-    NW --> FIRE["Planning / FIRE"]
-```
-
-## Stage 9: Gold serves decisions
-
-Gold tables are curated outputs with explicit grains. They are not a dumping ground for every intermediate dataframe.
-
-Power BI consumes these marts because the expensive semantic decisions have already happened upstream. The dashboard can focus on presentation rather than rediscovering financial accounting through DAX.
-
-## Stage 10: provenance survives the journey
-
-The final number should still be traceable toward:
+### Financial state
 
 ```text
-Gold output
-→ canonical / engine state
-→ source-shaped Bronze
-→ artifact / virtual artifact
-→ run and operational history
+evidence → canonical facts → reconstructed state → analytics
 ```
 
-Not every link is one physical foreign key, but the architecture deliberately preserves the identities and run context needed to explain the chain.
+### Operational history
 
-## What changes and what does not
+```text
+discovery → lifecycle → events → commits → recovery/provenance
+```
 
-| Stage | What changes | What remains important |
-| --- | --- | --- |
-| Discovery | operational status | artifact continuity |
-| Extraction | representation | source provenance |
-| Bronze | synchronized source state | source meaning |
-| Silver | vocabulary + grain | evidence lineage |
-| Quant | reconstructed state | transaction identity |
-| Tax / Wealth | domain interpretation | upstream authority |
-| Gold | presentation grain | canonical semantics |
+```mermaid
+flowchart TB
+    subgraph Financial
+        E[Evidence] --> C[Canonical] --> R[Reconstructed] --> G[Gold]
+    end
 
-That is the data lifecycle in one sentence: **representation changes repeatedly; authority must not become ambiguous while it changes.**
+    subgraph Operational
+        D[Discovery] --> L[Lifecycle] --> EV[Events] --> CP[Control Plane]
+    end
 
-## Go deeper
+    E -. provenance .-> D
+    R -. run context .-> L
+    G -. commit outcome .-> CP
+```
 
-- [Data Lifecycle](../docs/architecture/data-lifecycle.md)
-- [Bronze Contracts](../docs/reference/bronze-data-contracts.md)
-- [Investment Market Reconstruction](../docs/finance/investment-market-reconstruction.md)
+The two stories meet constantly but should not be confused.
 
-## Continue
+## Why this separation matters
 
-← **Previous:** [02 · Architecture Tour](02-Architecture-Tour)  
-**Next:** [04 · Operational Truth](04-Operational-Truth) →
+Suppose the financial transformation succeeds but the final operational commit does not.
+
+The analytical numbers may exist, yet the run cannot honestly be described as fully successful.
+
+Or suppose a provider returns partial evidence.
+
+The pipeline may technically have a DataFrame, yet completeness policy can still reject the run.
+
+That is why the system tracks both **data state** and **operational truth**.
+
+And operational truth deserves its own chapter.
+
+[[Next: Operational Truth →|04-Operational-Truth]]
+
+For exact layer contracts, see the [Data Lifecycle specification](https://github.com/tks18/personal-finance-etl/blob/master/docs/architecture/data-lifecycle.md).

@@ -1,120 +1,169 @@
-# 10 · FIRE & Planning
+# FIRE & Planning
 
-FIRE is the point where the system stops reconstructing what happened and starts exploring what **could** happen. That change in epistemic status matters. Historical holdings can be deterministically reconstructed from evidence; future wealth cannot.
+FIRE is where the project deliberately leaves historical reconstruction and enters **modeled uncertainty**.
 
-## Planning begins with current state, not assumptions
+That change in epistemic status is the most important thing to understand about this chapter.
 
-Before simulation, the engine derives deterministic planning metrics from current wealth, savings, spending, age, and configured FI assumptions.
+A reconstructed FIFO lot can be deterministic.
+
+A 30-year market path cannot.
+
+## Start with deterministic FI state
+
+Before simulation, the system can calculate planning metrics from current wealth, spending, and configured assumptions.
+
+Conceptually:
+
+```text
+FI target = annual spending / withdrawal rate
+```
+
+From there the system can reason about:
+
+- FI coverage;
+- runway;
+- Coast FI-style relationships;
+- Lean FI-style thresholds;
+- current investable wealth vs target.
+
+These are deterministic given their inputs and policy.
+
+## But long-horizon planning needs scenarios
+
+A single assumed return path hides sequence risk.
+
+Two portfolios can have the same average return and dramatically different outcomes depending on **when** bad years occur.
 
 ```mermaid
 flowchart LR
-    W["Current wealth"] --> DET["Deterministic FI layer"]
-    S["Savings / spending"] --> DET
-    A["Age / assumptions"] --> DET
-    DET --> COV["FI coverage / targets / runway"]
+    SAME["Same average return"] --> P1["Good early years\nBad later years"]
+    SAME --> P2["Bad early years\nGood later years"]
+    P1 --> O1["Higher survival probability"]
+    P2 --> O2["Potential early depletion"]
 ```
 
-These metrics provide interpretable anchors before uncertainty enters the model.
+That is why stochastic simulation exists.
 
-## Monte Carlo asks a different question
+## The simulation is a policy engine, not a crystal ball
 
-A deterministic projection asks “what happens under this assumed path?” Monte Carlo asks “what distribution of outcomes appears under this stochastic model?”
+The FIRE model can include assumptions around:
 
-The output is therefore a probability distribution conditioned on assumptions, not a prediction of the user's future.
+- expected returns and volatility;
+- inflation;
+- regime transitions;
+- jump events;
+- human-capital/income shocks;
+- glide paths;
+- withdrawal adjustments;
+- simulation horizon and path count.
 
-## Market regimes create persistent environments
+Those features make the model richer.
 
-The model allows returns/inflation characteristics to vary across market regimes with Markov transitions.
+They do not make the future factual.
+
+## Reproducibility still matters
+
+A stochastic model can be reproducible even though it models uncertainty.
+
+The system fingerprints:
+
+- settings/rules;
+- simulation model inputs;
+- relevant run context;
+- seed derivation / simulation identity.
 
 ```mermaid
-stateDiagram-v2
-    Bull --> Bull
-    Bull --> Bear
-    Bull --> Stagflation
-    Bear --> Bear
-    Bear --> Bull
-    Bear --> Stagflation
-    Stagflation --> Stagflation
-    Stagflation --> Bull
-    Stagflation --> Bear
+flowchart LR
+    RULES["Planning rules"] --> FP["Input/model fingerprints"]
+    STATE["Current wealth state"] --> FP
+    FP --> SEED["Deterministic seed context"]
+    SEED --> MC["Monte Carlo simulation"]
+    MC --> RESULT["Probability / percentile outputs"]
 ```
 
-A transition matrix controls persistence and movement between states. Those probabilities are configuration assumptions, not secret forecasts extracted from tomorrow's newspaper.
+That allows the same scenario definition to be investigated later without confusing reproducibility with historical truth.
 
-## Jumps and fat tails make smooth paths less comfortable
+## Success probability needs interpretation
 
-Return processes can include volatility adjustments and jump events so simulated paths are not restricted to politely Gaussian behavior.
+A success probability is not:
 
-That matters because long-horizon financial plans are often damaged by rare sequences, not average months.
+> “There is a 92% chance reality will behave exactly like this model.”
 
-## Human-capital risk belongs in personal FIRE
+It is closer to:
 
-For a working household, the ability to save is an asset-like input. Employment shocks can reduce contributions or require benefit coverage.
+> “Under the configured model and sampled paths, this proportion of simulated scenarios satisfied the success condition.”
+
+That distinction matters enormously.
+
+## Percentiles have direction
+
+A low percentile of terminal wealth means something different from a high percentile of required withdrawals or drawdowns.
+
+Metrics should document whether **higher is better, lower is better, or context-dependent**.
+
+Otherwise percentile tables become numerically correct and semantically feral.
+
+## Withdrawal policy can react to markets
+
+Dynamic withdrawal rules such as Guyton-Klinger-style adjustments can make spending respond to portfolio conditions.
+
+That creates feedback:
 
 ```mermaid
 flowchart TD
-    JOB["Employment state"] --> SAVE["Savings capacity"]
-    SAVE --> PATH["Wealth path"]
-    SHOCK["Human-capital shock"] --> JOB
-    BENEFIT["Coverage / duration"] --> JOB
+    PORT["Portfolio state"] --> RULE["Withdrawal policy"]
+    RULE --> SPEND["Next withdrawal"]
+    SPEND --> PORT2["Next portfolio state"]
+    PORT2 --> RULE
 ```
 
-A portfolio-only simulation that assumes contributions arrive forever can be mathematically neat and personally unrealistic.
+The model therefore simulates a **policy interacting with markets**, not just a static subtraction from a random return series.
 
-## Asset allocation can evolve through time
+## Human capital can be modeled separately from invested capital
 
-Glide paths allow equity/debt allocation to change as FI approaches or after FI. A debt sleeve can also affect drawdown behavior.
+Future employment/income risk is not the same as market risk.
 
-This means the simulation is not merely “sample one return and multiply wealth.” State evolves with time, regime, allocation, inflation, contributions, and withdrawals.
+Treating them as separate modeled drivers allows planning scenarios where:
 
-## Withdrawals can adapt
+- portfolio markets fall;
+- income changes;
+- expenses inflate;
+- withdrawal policy adapts.
 
-Guyton-Klinger-style behavior introduces guardrails around withdrawals rather than assuming spending remains mechanically fixed regardless of portfolio experience.
+Again, this increases scenario realism, not certainty.
 
-Adaptive rules do not guarantee success. They model one way a real household might respond to changing portfolio conditions.
+## FIRE results are planning evidence
 
-## Inflation has its own path
+The final outputs are useful for questions such as:
 
-Nominal wealth is not enough for long-horizon planning. Inflation evolves stochastically within configured constraints and affects the real burden of spending and FI targets.
+- How sensitive is the plan to spending?
+- How does a lower withdrawal rate change coverage?
+- How exposed is the plan to early sequence risk?
+- How wide is the distribution of terminal outcomes?
+- Which assumptions dominate results?
 
-```mermaid
-flowchart LR
-    RET["Returns"] --> PATH["Monthly wealth path"]
-    INF["Inflation"] --> PATH
-    JOB["Human capital"] --> PATH
-    GLIDE["Allocation glide"] --> PATH
-    WD["Withdrawal rules"] --> PATH
-    JUMP["Jump events"] --> PATH
+They are inputs to judgment.
+
+They are not commands from the future.
+
+## Finance has now moved from past to future
+
+```text
+observed past
+    ↓
+canonical/reconstructed state
+    ↓
+current wealth
+    ↓
+deterministic FI metrics
+    ↓
+stochastic future scenarios
 ```
 
-## Percentiles need metric-aware interpretation
+The next question is where all of those results live and how they become useful for exploration.
 
-A high terminal-wealth percentile is favorable. A high percentile for months-to-FI may mean it took longer.
+That brings us to the analytical warehouse.
 
-The direction of “good” therefore depends on the metric. Percentile labels are statistical positions, not universal grades.
+[[Next: Warehouse & Power BI →|11-Warehouse-and-Power-BI]]
 
-## Simulation provenance matters because randomness is part of the input
-
-Runs record stochastic context such as seed and fingerprints so a simulation can be understood and replayed under compatible implementation/model context.
-
-This is different from deterministic financial identity. Two normal simulation runs are not supposed to produce identical paths merely because the starting wealth was the same.
-
-## What FIRE does not promise
-
-- Historical calibration does not make future distributions objectively true.
-- A high modeled success probability is not a guarantee.
-- Monte Carlo cannot repair stale prices, incorrect holdings, or broken cash-flow state.
-- Internal diagnostics can be richer than the subset currently published to Gold.
-
-> Monte Carlo can model uncertainty. It cannot absolve bad upstream financial state of its sins.
-
-## Go deeper
-
-- [FIRE Methodology](../docs/finance/fire-methodology.md)
-- [FIRE and Simulation Reference](../docs/configuration/fire-and-simulation-reference.md)
-- [Metrics and Methodology](../docs/finance/metrics-and-methodology.md)
-
-## Continue
-
-← **Previous:** [09 · Tax Evidence & Planning](09-Tax-Evidence-and-Planning)  
-**Next:** [11 · Warehouse & Power BI](11-Warehouse-and-Power-BI) →
+For formulas and model semantics, see the [FIRE methodology specification](https://github.com/tks18/personal-finance-etl/blob/master/docs/finance/fire-methodology.md).

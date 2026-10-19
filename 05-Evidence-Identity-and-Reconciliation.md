@@ -1,150 +1,180 @@
-# 05 · Evidence, Identity & Reconciliation
+# Evidence, Identity & Reconciliation
 
-This chapter connects three ideas that are easy to document separately but much easier to understand together: **evidence says what was observed, identity preserves continuity, and reconciliation records disagreement between observed and reconstructed state.**
+Financial systems repeatedly face three questions:
 
-## Identity exists because labels are unstable
+1. **Is this the same economic event I saw before?**
+2. **Can I rebuild the same derived state from the same evidence?**
+3. **What should happen when independent evidence disagrees?**
 
-File paths change. Display names change. Row ordering changes. Floating-point formatting changes. None of those should automatically create a brand-new economic event.
+Identity and reconciliation are the mechanisms that keep those questions separate.
 
-Deterministic financial identities therefore begin with canonical fields, canonical serialization, and a namespace.
+## Identity begins with economic grain
 
-```mermaid
-flowchart LR
-    F["Identity-defining fields"] --> N["Normalize values"]
-    N --> S["Canonical serialization"]
-    S --> H["SHA-256"]
-    H --> ID["Namespace-prefixed ID"]
-```
+A stable ID should represent the grain of the thing being identified.
 
-The namespace matters because a purchase, sale, lot, realized event, reconciliation event, and tax event are different entities even when some fields overlap.
-
-## Identity is not the same thing as provenance
-
-A stable `Purchase_ID` answers “is this the same canonical purchase?” It does not by itself answer which source artifact and run produced the row.
-
-That distinction is healthy:
+Examples:
 
 ```text
-identity → continuity of the financial object
-provenance → history of how the object entered / changed in the system
+one purchase event
+one sale event
+one acquisition lot
+one realized sale × consumed-lot event
+one Tax event
 ```
 
-Trying to make one identifier answer both questions usually creates brittle IDs or incomplete audit trails.
+If the grain is vague, identity will be vague too.
 
-## Purchases become lots, but those are not the same grain
+## Deterministic IDs come from canonical values
 
-A purchase is transaction evidence. A FIFO lot is state created from that evidence.
+The identity engine normalizes values before serialization:
+
+- null representation;
+- dates/datetimes;
+- booleans;
+- integers;
+- decimals/floats;
+- strings with Unicode normalization;
+- namespace-specific ordered fields.
+
+Then the canonical payload is hashed.
 
 ```mermaid
 flowchart LR
-    P["Purchase_ID"] --> L["LOT identity"]
-    L --> STATE["Active quantity + basis"]
+    R["Financial record"] --> N["Canonical normalization"]
+    N --> O["Namespace field order"]
+    O --> J["Stable serialization"]
+    J --> H["SHA-256"]
+    H --> ID["Deterministic ID"]
 ```
 
-A lot can later be partially consumed while retaining its identity. That continuity is useful because the economic acquisition remains the same even when its remaining quantity changes.
+The important property is not the hash algorithm by itself.
 
-## One sale can create several realized events
+The important property is that **the same economic identity produces the same canonical input**.
 
-Suppose a sale disposes 120 units:
+## Why field order is part of the contract
+
+Consider these two records:
 
 ```text
-Lot A: 50 units
-Lot B: 40 units
-Lot C: 30 of 80 units
+asset=A, date=D, quantity=Q
 ```
 
-The sale is one transaction, but realization occurs at the intersection of sale and consumed acquisition lot.
+and:
 
-```mermaid
-flowchart TD
-    S["Sale S1 · 120 units"] --> A["REALIZED(S1, Lot A) · 50"]
-    S --> B["REALIZED(S1, Lot B) · 40"]
-    S --> C["REALIZED(S1, Lot C) · 30"]
+```text
+quantity=Q, asset=A, date=D
 ```
 
-Those components can have different acquisition dates, holding periods, basis, FX context, benchmark state, and indicative tax consequences.
+A generic dictionary serializer might produce different byte sequences depending on ordering.
 
-This is why realized-event identity is not just `Sale_ID` with a nicer name.
+The identity namespace removes that ambiguity by defining ordered identity fields.
 
-## Reconstructed truth can disagree with observed truth
+That makes identity semantics explicit instead of accidental.
 
-Now consider a different problem. Transaction history reconstructs 90 shares. The broker reports 100.
+## Replay is not the same as simulation replay
 
-There are several tempting responses:
+Deterministic financial reconstruction should reproduce the same IDs/state from the same canonical evidence and rules.
 
-- trust history and ignore the broker;
-- overwrite history until it yields 100;
-- invent a normal purchase for the missing 10.
+Stochastic FIRE simulation has a different reproducibility model: seeds and input/model fingerprints make a run reproducible, but the output represents **modeled futures**, not historical reconstruction.
 
-All three destroy useful information.
+Both use provenance. They do not represent the same epistemic claim.
 
-Reconciliation instead records the disagreement explicitly.
+## Identity continuity makes rebuilds safe
+
+Persistent Bronze plus deterministic canonical identity allows the analytical warehouse to be rebuilt without inventing entirely new economic events every time.
 
 ```mermaid
 flowchart LR
-    TX["Transaction reconstruction: 90"] --> CMP{"Compare"}
-    BR["Broker observation: 100"] --> CMP
-    CMP --> EVT["Quantity reconciliation: +10"]
-    EVT --> FUT["Future reconstructed state: 100"]
+    B["Persistent Bronze"] --> T["Canonical transforms"]
+    T --> ID["Deterministic IDs"]
+    ID --> S["Silver / domain state"]
+    S --> G["Gold"]
+
+    B2["Same Bronze later"] --> T2["Same transforms/rules"]
+    T2 --> ID2["Same IDs"]
 ```
 
-The system can now say both things truthfully: history reconstructed 90, and independent broker evidence required a +10 correction.
+That is a very different model from treating row numbers or insertion order as identity.
 
-## Quantity and cost basis are different disagreements
+## Reconstruction can still disagree with observation
 
-A position can have the correct quantity and the wrong basis. That is not a quantity problem.
+Suppose deterministic FIFO replay says:
 
-Quantity reconciliation changes inventory. Cost-basis reconciliation scales or adjusts the economic basis of existing state. Keeping those events separate makes later FIFO, tax, and audit interpretation far clearer.
+```text
+11.5 shares
+```
 
-## Synthetic state carries different evidence quality
+but a later broker holding snapshot says:
 
-A reconciliation-origin lot may be necessary so future FIFO state matches observed holdings. But that lot was not observed as an ordinary purchase.
+```text
+12.0 shares
+```
 
-That distinction should survive downstream. Tax and analytics can use the state while still knowing its provenance is different.
+Determinism does not prove the reconstruction is complete.
 
-> Reconciliation does not rewrite inconvenient history. That would make the numbers prettier and the evidence worse, which is an impressive trade if the goal is to lose trust.
+It only proves it is reproducible from the evidence it has.
 
-## Replay is related to identity, but not identical
+The discrepancy may reveal:
 
-Deterministic identities make repeated reconstruction stable when the defining evidence is the same. Replay asks a wider question: can a recorded run be reconstructed from its saved context?
+- missing historical transactions;
+- corporate actions;
+- provider gaps;
+- unsupported event types;
+- rounding;
+- historical source limitations.
 
-Financial reconstruction and stochastic FIRE replay therefore use different concepts. A Monte Carlo seed/fingerprint describes a simulation context; it is not a purchase identity wearing a probabilistic hat.
+That is why reconciliation is a first-class financial process.
 
-## A compact truth model
+## Reconciliation preserves both sides
 
 ```mermaid
-mindmap
-  root((Financial truth))
-    Observed
-      Source transactions
-      Broker holdings
-      Market prices
-      FX
-    Canonical
-      Purchases
-      Sales
-      Ledger facts
-    Reconstructed
-      Lots
-      Historical holdings
-      Valuations
-    Reconciled
-      Quantity corrections
-      Basis corrections
-    Estimated
-      Indicative tax
-      FIRE distributions
+flowchart LR
+    TX["Transaction-derived state"] --> CMP["Compare"]
+    OBS["Independent observed holdings"] --> CMP
+    CMP --> DIFF{"Difference?"}
+    DIFF -->|no| OK["Converged"]
+    DIFF -->|yes| EVT["Reconciliation event"]
+    EVT --> ADJ["Explicit lot/basis adjustment where supported"]
 ```
 
-This vocabulary matters because later chapters rely on it. “Derived” is not a criticism. It is a statement about how the value came to exist.
+The observed snapshot is not rewritten to match transactions.
 
-## Go deeper
+The transaction history is not silently rewritten to match the snapshot.
 
-- [Deterministic Identity and Replay](../docs/architecture/deterministic-identity-and-replay.md)
-- [Identity and Grain Contracts](../docs/reference/identity-and-grain-contracts.md)
-- [Investment Reconciliation](../docs/finance/investment-reconciliation.md)
+The system records the correction mechanism and its provenance.
 
-## Continue
+## Zero-cost reconciliation does not mean “free investment”
 
-← **Previous:** [04 · Operational Truth](04-Operational-Truth)  
-**Next:** [06 · Financial Model](06-Financial-Model) →
+When missing historical basis cannot be known, a synthetic/reconciliation lot can carry zero or otherwise incomplete basis according to the implemented semantics.
+
+That is an **uncertainty marker**, not a claim that the asset was literally acquired for free.
+
+Downstream Tax/performance interpretation must preserve that distinction.
+
+## Reconciliation belongs inside the same lot state
+
+An important design choice is that reconciliation adjustments mutate the same canonical lot state later used by future sales.
+
+That means a subsequent FIFO disposal can consume reconciled state consistently.
+
+Creating a separate “reconciliation portfolio” would make future lineage fork into competing realities.
+
+## Identity + reconciliation = honest continuity
+
+Identity answers:
+
+> Is this the same economic thing?
+
+Reconciliation answers:
+
+> Does the reconstructed state still agree with independent evidence?
+
+Together they allow the project to rebuild confidently **without pretending reconstruction is observation**.
+
+Now that those foundations are clear, the next chapter can finally ask the bigger question:
+
+> What exactly is the financial model that all of this machinery is protecting?
+
+[[Next: Financial Model →|06-Financial-Model]]
+
+For exact namespace/grain contracts, see the [Identity & Grain reference](https://github.com/tks18/personal-finance-etl/blob/master/docs/reference/identity-and-grain-contracts.md).

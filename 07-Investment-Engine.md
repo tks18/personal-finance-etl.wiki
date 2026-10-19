@@ -1,159 +1,203 @@
-# 07 · Investment Engine
+# Investment Engine
 
-The Investment Engine is where canonical transaction evidence becomes stateful portfolio history. Purchases create acquisition lots, sales consume them FIFO, broker observations challenge reconstructed state, market and FX evidence value the result, and performance is recomputed at the grain where it is actually meaningful.
+The investment engine answers a deceptively simple question:
 
-## The engine begins with canonical evidence
+> **Given incomplete real-world evidence, what portfolio state can I reconstruct honestly?**
 
-```mermaid
-flowchart LR
-    P["Canonical purchases"] --> Q["Investment Quant"]
-    S["Canonical sales"] --> Q
-    H["Observed holdings"] --> Q
-    M["Instrument master"] --> Q
-    PX["Market / benchmark / FX"] --> Q
-```
+The answer involves market history, FIFO lots, reconciliation, performance, benchmarks, and FX.
 
-Quant does not own source parsing. By the time evidence arrives here, source-specific formats should already have been normalized into stable financial facts.
+## Step 1: canonical trade evidence
 
-## Purchases create acquisition state
+The engine begins with normalized purchases and sales.
 
-A purchase creates a deterministic lot with quantity, acquisition basis, date, currency context, and benchmark shadow state.
+Source-specific broker formats have already been removed from the problem.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Empty
-    Empty --> Holding: purchase
-    Holding --> Holding: additional purchase
-    Holding --> Holding: partial sale
-    Holding --> Empty: full disposal
-    Holding --> Holding: reconciliation
-```
-
-The lot is not merely a copy of the purchase row. It is mutable reconstructed state derived from that evidence.
-
-## FIFO makes chronology matter
-
-A sale walks the active lot inventory from oldest to newest. If the first lot cannot satisfy the sale quantity, consumption continues into later lots.
-
-Example:
-
-| Lot | Acquired | Available | Sale consumes |
-| --- | --- | ---: | ---: |
-| A | oldest | 50 | 50 |
-| B | next | 40 | 40 |
-| C | newest | 80 | 30 |
-
-One sale of 120 units therefore produces three realized components.
-
-```mermaid
-flowchart TD
-    SALE["Sale · 120"] --> A["Lot A · 50"]
-    SALE --> B["Lot B · 40"]
-    SALE --> C["Lot C · 30"]
-    A --> RA["Realized event A"]
-    B --> RB["Realized event B"]
-    C --> RC["Realized event C"]
-```
-
-That grain preserves acquisition date, holding period, disposed basis, local/INR economics, benchmark context, and indicative tax for each consumed lot.
-
-## Partial disposal preserves acquisition continuity
-
-If 30 units are sold from a 100-unit lot, the remaining 70 still belong to the same acquisition lot. The quantity changes; the acquisition identity does not.
-
-This sounds obvious financially, but it is an important identity rule. Generating a new lot for the remainder would manufacture a new acquisition event that never happened.
-
-## Reconciliation changes future state without inventing ordinary trades
-
-Broker quantity can disagree with transaction reconstruction. Quantity additions may require synthetic zero-cost state; removals consume reconstructed inventory without pretending a market sale occurred.
-
-Cost-basis reconciliation is separate. It adjusts basis while preserving lot identity where appropriate.
-
-```mermaid
-flowchart LR
-    REC["Reconstructed holdings"] --> CMP{"Broker agrees?"}
-    OBS["Observed broker holdings"] --> CMP
-    CMP -->|yes| KEEP["Keep state"]
-    CMP -->|quantity gap| QEV["Quantity reconciliation"]
-    CMP -->|basis gap| BEV["Basis reconciliation"]
-    QEV --> FUT["Future FIFO state"]
-    BEV --> FUT
-```
-
-Reconciliation is therefore not a hidden cleanup step. It is part of the financial history of reconstructed state.
-
-## Benchmark shadow state follows capital deployment
-
-A useful benchmark comparison should reflect when capital entered the real investment.
-
-The engine maintains shadow benchmark exposure corresponding to deployed capital and consumes it alongside real lots. That creates a comparison between actual investment economics and a configured alternative under comparable cash-flow timing.
-
-```mermaid
-flowchart LR
-    CASH["Capital deployed"] --> REAL["Real investment lot"]
-    CASH --> BM["Benchmark shadow lot"]
-    REAL --> RET["Actual return"]
-    BM --> BRET["Benchmark return"]
-    RET --> ACTIVE["Active comparison"]
-    BRET --> ACTIVE
-```
-
-This is more meaningful than comparing two unrelated start/end price percentages.
-
-## XIRR respects cash-flow timing
-
-Money-weighted return is solved from dated cash flows. Instrument XIRRs cannot simply be averaged to create portfolio XIRR.
+What remains is financial evidence with stable meaning:
 
 ```text
-portfolio cash flows
-+ portfolio terminal value
-        ↓
-solve XIRR at portfolio grain
+instrument
+transaction date
+quantity
+price / value
+currency
+fees / related fields where available
+identity
 ```
 
-The implementation also preserves typed failure states such as invalid input, undefined result, and non-convergence rather than turning every failure into 0%.
+## Step 2: daily historical holdings may need reconstruction
 
-Zero is a return. “Could not calculate” is not.
+For some sources, reliable daily holdings snapshots do not exist.
 
-## FX attribution separates asset economics from currency economics
+The system reconstructs a daily holding spine from transaction history.
 
-For a foreign holding, INR performance reflects both the asset and the exchange rate.
+That is not the same as canonical Tax-lot FIFO.
+
+The daily spine exists to answer:
+
+> How much of this instrument should have been held on this valuation date?
+
+```mermaid
+flowchart LR
+    TX["Purchases / sales"] --> SPINE["Daily holding reconstruction"]
+    SPINE --> DATE["Holding per valuation date"]
+    DATE --> VAL["Join market observations"]
+```
+
+## Step 3: valuation must not see the future
+
+Historical valuation uses observations available **on or before** the valuation date.
+
+A future price cannot leak backward just because it is the nearest known observation.
+
+The selected observation also carries its source date long enough to enforce a staleness policy.
+
+```mermaid
+flowchart LR
+    D["Valuation date"] --> ASOF["Backward as-of join"]
+    P["Price observations"] --> ASOF
+    ASOF --> AGE["Observation age"]
+    AGE -->|fresh enough| USE["Use price"]
+    AGE -->|too stale| INVALID["Invalid / unavailable valuation"]
+```
+
+This is temporal causality disguised as data engineering.
+
+## Step 4: canonical FIFO reconstructs economic lineage
+
+The portfolio lot engine has a different job.
+
+Purchases create acquisition lots.
+
+Sales consume the oldest eligible lots first.
 
 ```mermaid
 flowchart TD
-    LOCAL["Local asset return"] --> INR["INR result"]
-    FX["Currency movement"] --> INR
-    LOCAL --> ATTR["Asset contribution"]
-    FX --> ATTR
-    INR --> ATTR
+    P1["Purchase lot 1"] --> Q["Open lot queue"]
+    P2["Purchase lot 2"] --> Q
+    S["Sale"] --> Q
+    Q --> C1["Consume oldest quantity"]
+    C1 --> R["Realized event"]
+    Q --> REM["Remaining open lots"]
 ```
 
-The engine preserves local basis/value and INR basis/value so users can distinguish a good asset from a favorable currency move instead of giving both one mysterious P&L number.
+The realized-event grain preserves **sale × consumed lot** lineage.
 
-## Tax consumes Quant output because FIFO already happened here
+That makes holding period, acquisition basis, and Tax interpretation explainable later.
 
-Realized investment gain belongs to Quant because FIFO determines which acquisition basis was consumed. Tax receives realized events and classifies/normalizes them for tax-facing analysis.
+## Step 5: realized state is deterministic, but evidence can still be incomplete
 
-Rebuilding gains inside Tax would create two financial authorities for the same disposal. Two engines independently calculating the same realized gain would not be redundancy. It would be two competing truths wearing matching shirts.
+Given the same canonical transactions and rules, FIFO reconstruction should produce the same lots and realized events.
 
-## What the engine deliberately does not claim
+But deterministic does not mean complete.
 
-- Reconstructed historical holdings are not independent broker-certified history.
-- Reconciliation-origin lots are not ordinary observed purchases.
-- Indicative tax attached to disposal is not final statutory liability.
-- Benchmark performance is a modeled alternative, not proof that the investor could have achieved every modeled trade frictionlessly.
+Corporate actions, missing historical data, or unsupported source events can still create disagreement with later broker holdings.
 
-Those limits make the analytics more credible, not less.
+That is why reconciliation follows FIFO rather than pretending FIFO is omniscient.
 
-## Go deeper
+## Step 6: reconciliation adjusts state explicitly
 
-- [Investment Data Model](../docs/finance/investment-data-model.md)
-- [FIFO and Realized Events](../docs/finance/fifo-and-realized-events.md)
-- [Investment Reconciliation](../docs/finance/investment-reconciliation.md)
-- [Performance and Risk](../docs/finance/investment-performance-and-risk.md)
-- [Multi-Currency and FX](../docs/finance/multi-currency-and-fx.md)
+A quantity shortfall or excess becomes a reconciliation event.
 
-## Continue
+The engine can add/remove or proportionally adjust basis according to the supported reconciliation semantics.
 
-← **Previous:** [06 · Financial Model](06-Financial-Model)  
-**Next:** [08 · Cash Flow & Wealth](08-Cash-Flow-and-Wealth) →
+```mermaid
+flowchart LR
+    R["Reconstructed holding"] --> CMP["Compare"]
+    B["Broker observed holding"] --> CMP
+    CMP --> EVT["Reconciliation event"]
+    EVT --> LOT["Adjust canonical lot state"]
+```
+
+The correction is explicit so future sales can consume the corrected state consistently.
+
+## Step 7: performance needs cash-flow-aware math
+
+Simple price return is not enough once capital moves in and out.
+
+The project uses metrics such as:
+
+- XIRR;
+- CAGR where valid;
+- drawdown;
+- benchmark comparisons;
+- portfolio/group recomputation.
+
+Portfolio XIRR is **recomputed from portfolio cash flows**.
+
+It is not a weighted average of instrument XIRRs, because mathematics has already suffered enough. 😄
+
+## Step 8: benchmark shadow economics
+
+A benchmark comparison should answer:
+
+> What would the same capital timing have done in the benchmark?
+
+That requires shadow benchmark cash-flow/state logic, not simply comparing two price charts with unrelated contribution timing.
+
+## Step 9: local return and FX return are different effects
+
+For foreign investments:
+
+```text
+local asset performance
++
+FX movement
+≈
+base/reporting-currency outcome
+```
+
+The engine therefore keeps local and INR/base semantics separate.
+
+A missing foreign FX rate cannot safely become `1.0`.
+
+```mermaid
+flowchart LR
+    USD["Local USD asset state"] --> FX["FX conversion"]
+    FX --> INR["INR/base state"]
+    USD --> LR["Local return"]
+    INR --> BR["Base-currency return"]
+    LR --> ATTR["FX attribution context"]
+    BR --> ATTR
+```
+
+## Step 10: uncertainty survives downstream
+
+Reconciliation-derived basis, stale/invalid prices, unavailable XIRR, or incomplete FX are not cleaned up into fake certainty.
+
+The downstream analytics should know when a value is:
+
+- valid;
+- unavailable;
+- uncertain;
+- reconstructed;
+- reconciled.
+
+That is one of the project’s most important habits.
+
+## What the investment engine finally produces
+
+Conceptually:
+
+```text
+canonical trades
+    ↓
+historical holdings + valuations
+    ↓
+open acquisition lots
+    ↓
+realized disposal events
+    ↓
+reconciled state
+    ↓
+performance / benchmark / FX analytics
+    ↓
+Gold investment views + Tax evidence
+```
+
+That solves the investment side of the household.
+
+But a financially useful system also needs to understand the much less glamorous engine that pays for the portfolio in the first place: **cash flow**.
+
+[[Next: Cash Flow & Wealth →|08-Cash-Flow-and-Wealth]]
+
+For the full investment specifications, see the [Finance docs](https://github.com/tks18/personal-finance-etl/tree/master/docs/finance).

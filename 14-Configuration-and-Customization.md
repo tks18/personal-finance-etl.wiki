@@ -1,106 +1,131 @@
-# 14 · Configuration & Customization
+# Configuration & Customization
 
-Personal Finance ETL is configuration-driven, but not all configuration has the same weight. A source path changes where the application reads data. A tax threshold changes financial interpretation. A Markov transition matrix changes the probability model used for FIRE.
+Configuration is where a stable engine becomes **my** financial system.
 
-Treating all three as “just TOML” would hide the most important distinction.
+But not every configurable value has the same authority.
 
-## Three configuration domains
+The project separates runtime topology from financial policy so a database path does not sit beside a Tax assumption pretending they are conceptually identical.
 
-```mermaid
-flowchart TB
-    SET["Settings"] --> PHY["Physical execution"]
-    RULES["FinancialRules"] --> SEM["Financial semantics"]
-    FIRE["FIRE / Monte Carlo parameters"] --> STO["Stochastic behavior"]
-    PHY --> RUN["Run context"]
-    SEM --> RUN
-    STO --> RUN
-```
-
-### Settings
-
-Settings describe operational topology: source directories, database locations, discovery behavior, and related runtime concerns.
-
-### FinancialRules
-
-FinancialRules describe how evidence is interpreted: income/expense classifications, cash pools, investment mappings, tax categories, holding periods, macro fallbacks, allocation assumptions, and other domain policy.
-
-### FIRE / simulation parameters
-
-The stochastic subtree controls regimes, jumps, volatility, inflation, human-capital shocks, glide paths, debt behavior, withdrawals, horizons, and iterations.
-
-These parameters change the modeled distribution of future wealth, not historical financial facts.
-
-## Configuration participates in provenance
-
-Runs snapshot configuration context, and simulation execution fingerprints relevant model/rule/input state.
+## Two broad kinds of configuration
 
 ```mermaid
 flowchart LR
-    CFG["Configuration"] --> SNAP["Snapshot / fingerprint"]
-    SNAP --> RUN["Execution"]
-    RUN --> OUT["Financial / simulation output"]
-    SNAP --> AUDIT["Explain later"]
+    CFG["Configuration"] --> RUN["Runtime settings"]
+    CFG --> FIN["Financial rules"]
+
+    RUN --> PATH["paths · databases · operational options"]
+    FIN --> TAX["Tax policy"]
+    FIN --> INV["investment policy"]
+    FIN --> HH["household / budget policy"]
+    FIN --> FIRE["FIRE / simulation assumptions"]
 ```
 
-That makes “which rules produced this?” answerable after the current TOML has changed.
+## Runtime settings answer “where and how?”
 
-## Customization should begin with the type of change
+Examples include:
 
-Before editing code, classify the requested change:
+- source locations;
+- database paths;
+- application/runtime behavior;
+- preferences or operational context.
+
+These settings determine topology, not financial meaning.
+
+## Financial rules answer “under which policy?”
+
+Examples include:
+
+- financial classification rules;
+- portfolio/budget policy;
+- Tax assumptions;
+- FIRE assumptions;
+- simulation parameters.
+
+Changing these values can change outputs even when source evidence stays identical.
+
+That is why rules deserve explicit validation and provenance.
+
+## Pydantic makes invalid states harder to configure
+
+Validated models catch obvious structural problems early:
+
+- missing required settings;
+- invalid ranges;
+- inconsistent values;
+- malformed paths/parameters where validated.
+
+Validation is not perfect proof of financial reasonableness.
+
+A technically valid 99% withdrawal rate can still be a deeply creative retirement plan.
+
+The system distinguishes structural validation from semantic judgment.
+
+## Rules are fingerprinted
+
+Configuration snapshots can be canonicalized and hashed so runs can record which settings/rules were active.
 
 ```mermaid
-flowchart TD
-    C["What changed?"] --> S{"New source representation?"}
-    S -->|yes| SRC["Source adapter / Bronze path"]
-    S -->|no| F{"New canonical financial concept?"}
-    F -->|yes| CAN["Transformation + contract + consumers"]
-    F -->|no| P{"New presentation?"}
-    P -->|yes| GOLD["Gold builder / contract"]
-    P -->|no| R{"Policy / assumption?"}
-    R -->|yes| CFG["FinancialRules / Settings"]
+flowchart LR
+    RULES["Validated rules"] --> CAN["Canonical snapshot"]
+    CAN --> HASH["SHA-256 fingerprint"]
+    HASH --> CP["Control Plane provenance"]
 ```
 
-This prevents every customization from becoming “add another dataframe function and hope downstream discovers it.”
+This turns configuration from “whatever the file contained today” into reproducible run context.
 
-## Adding a source crosses several boundaries
+## FIRE needs deeper provenance
 
-A new source can require:
+Simulation adds model/input/result fingerprints because forward modeling is especially sensitive to assumptions.
 
-- discovery/category recognition;
-- extraction;
-- Bronze registration/synchronization;
-- canonical transformation;
-- identity semantics;
-- downstream contract updates.
+That makes it possible to compare scenarios with a clear answer to:
 
-The developer docs specify the exact extension protocol. The Wiki's important lesson is that **source onboarding is a lifecycle, not a parser function**.
+> Which assumptions changed?
 
-## Adding a Gold mart is a different change
+## Safe customization follows ownership
 
-Gold starts from already-canonical state. The key questions are grain, consumer, additivity, physical DDL, registry entry, publication order, and BI compatibility.
+Want to change a source path?
 
-It should not need a new source adapter merely because a new dashboard visual exists.
+Change runtime settings.
 
-## Validators should fail close to configuration
+Want to change a budget rule?
 
-Where configuration relationships are structurally invalid, failure should happen when the model loads rather than deep inside simulation or finance execution.
+Change financial policy.
 
-Not every desirable cross-field invariant is currently enforced, which is why the technical reference distinguishes implemented validators from semantic expectations.
+Want to add a broker source?
 
-## Customization should preserve authority
+That is developer work across provider/application/contracts, not a configuration tweak.
 
-A safe extension does not create a second authority for an existing concept. If Quant owns realized investment gains, a new report should consume them rather than recalculate FIFO. If the Control Plane owns artifact history, a plugin should not invent its own parallel lineage database.
+Want to change FIFO semantics?
 
-That rule prevents customization from slowly dissolving the architecture.
+That is a domain-model change and should be treated with the seriousness of changing financial history.
 
-## Go deeper
+## Configuration should not become a hidden programming language
 
-- [Configuration Reference](../docs/configuration/README.md)
-- [Adding Data Sources](../docs/developer/adding-data-sources.md)
-- [Adding Transformations](../docs/developer/adding-transformations.md)
-- [Adding Gold Marts](../docs/developer/adding-gold-marts.md)
+It is tempting to make every behavior configurable.
 
-## Continue
+That can create a system where the code is simple and the configuration file is an undocumented second codebase.
 
-← **Previous:** [13 · Engineering Decisions](13-Engineering-Decisions)  
-**Next:** [15 · Running & Exploring](15-Running-and-Exploring) →
+The project keeps configuration focused on values/policies that genuinely benefit from user control.
+
+## What customization should preserve
+
+A safe customization should maintain:
+
+- financial grain;
+- deterministic identity where relevant;
+- evidence provenance;
+- validity/null semantics;
+- dependency ownership;
+- reproducibility.
+
+If customization changes those, it has crossed into schema/domain evolution.
+
+## Configuration hands us to developer engineering
+
+At some point “customization” stops being changing a value and becomes changing the system.
+
+The next chapter teaches what happens then: how an edit moves through typing, tests, quality gates, Git hooks, PR certification, build, and release.
+
+[[Next: Developer & Release Engineering →|15-Developer-and-Release-Engineering]]
+
+For the complete policy surface, see the [Configuration docs](https://github.com/tks18/personal-finance-etl/tree/master/docs/configuration).

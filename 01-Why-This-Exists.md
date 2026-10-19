@@ -1,124 +1,174 @@
-# 01 · Why This Exists
+# Why This Exists
 
-Personal Finance ETL did not begin as an architecture exercise. It began with a much less glamorous problem: financial evidence was scattered across household transactions, broker exports, market files, reference masters, and reporting workbooks, while the questions I wanted to answer crossed all of them.
+The project started from a boringly ordinary problem: **my financial life did not live in one system**.
 
-A spreadsheet can total a column. The harder question is whether the total still means the same thing after a broker corrects history, a file moves, an FX observation is missing, a sale consumes three acquisition lots, or the current broker position disagrees with the position reconstructed from transactions. That is the gap this system gradually grew to fill.
+Household transactions, Indian investments, US investments, mutual funds, market prices, FX rates, Tax-relevant activity, and planning assumptions all arrived with different grains, conventions, update cycles, and ideas about what a “balance” meant.
 
-## The original question kept getting harder
+The interesting problem was never importing files.
+
+It was deciding **what I was willing to call financial truth after those files disagreed**.
+
+## A spreadsheet can store numbers. That is not the same as preserving evidence.
+
+A workbook is excellent when the job is:
+
+- inspect a statement;
+- perform an ad-hoc calculation;
+- reconcile a one-off difference;
+- build a quick decision model.
+
+The problem appears when the same calculations must be repeated month after month and still answer questions like:
+
+> Where did this number come from?
+
+> Which source file contributed it?
+
+> Was it observed directly or reconstructed?
+
+> Did a broker snapshot disagree with the reconstructed portfolio?
+
+> Which Tax rule or planning assumption was active when this result was produced?
+
+That is when the problem stops being “personal finance automation” and becomes a **small financial data platform**.
 
 ```mermaid
 flowchart TD
-    Q1["What did I earn and spend?"] --> Q2["What do I own and owe?"]
-    Q2 --> Q3["What is it worth now?"]
-    Q3 --> Q4["How did investments actually perform?"]
-    Q4 --> Q5["Does reconstructed state agree with observed state?"]
-    Q5 --> Q6["What is realized, taxable, liquid, or available for FIRE?"]
-    Q6 --> Q7["Can every answer be explained later?"]
+    F["Fragmented evidence"] --> Q1["Can I normalize it?"]
+    Q1 --> Q2["Can I identify it deterministically?"]
+    Q2 --> Q3["Can I reconstruct state from it?"]
+    Q3 --> Q4["Can I reconcile independent observations?"]
+    Q4 --> Q5["Can I reproduce the result later?"]
+    Q5 --> P["Financial platform"]
 ```
 
-Each question introduced a different kind of truth. Cash movement is not market value. A broker snapshot is not transaction history. Reconstructed holdings are not independent observations. An indicative tax estimate is not statutory liability. A Monte Carlo path is not a forecast carved into granite.
+## The project is really about evidence
 
-Once those distinctions mattered, the project stopped being “an ETL script” in any useful sense.
+I think about the system in five layers of financial certainty.
 
-## The real problem was fragmented evidence
+| Layer | What it means | Example |
+| --- | --- | --- |
+| **Observed evidence** | What an external source or my own ledger actually supplied | broker trade, bank transaction, market price |
+| **Canonical fact** | A normalized financial interpretation of evidence | purchase, sale, income, transfer |
+| **Reconstructed state** | State inferred by deterministic processing | FIFO lots, historical holdings, realized events |
+| **Analytical presentation** | Decision-ready summaries built from canonical state | Gold marts, Power BI measures |
+| **Modeled future** | Assumption-driven forward scenarios | FIRE simulation, stochastic returns |
 
-The system consumes evidence with different shapes and different authority:
+The distinction sounds philosophical until something disagrees.
 
-- household transactions and balances;
-- Indian equity and mutual-fund snapshots;
-- US purchase and sale history;
-- historical market prices;
-- benchmark observations;
-- currency and FX history;
-- financial rules and model assumptions.
+Then it becomes the difference between:
 
-The first architectural lesson was simple: **do not destroy source meaning too early**. Raw evidence needs to survive long enough to explain the canonical state built from it.
+> “the broker says 12 shares”
 
-```mermaid
-mindmap
-  root((Financial evidence))
-    Household
-      Income
-      Expenses
-      Transfers
-      Assets
-      Liabilities
-    Investments
-      Purchases
-      Sales
-      Broker snapshots
-      Market prices
-      Benchmarks
-    Context
-      FX
-      Macro data
-      Financial rules
-```
+and:
 
-## Why reconciliation became a first-class idea
+> “my reconstructed transaction history says 11.5 shares.”
 
-Transaction history can reconstruct a position. A broker can independently report a position. Those two values may disagree.
+Those two statements should **coexist long enough to be reconciled**. One should not silently overwrite the other because matching numbers look prettier.
 
-The tempting implementation is to overwrite one with the other and move on. That produces a tidy number and a terrible audit trail.
+## Local-first is a design constraint, not a slogan
 
-Personal Finance ETL instead treats disagreement as information. Quantity and cost-basis reconciliation become explicit events that alter future reconstructed state without pretending the original transaction evidence never existed.
+The application runs locally and keeps financial data under the user's control.
 
-That principle eventually spread beyond investments: cash-flow reconciliation, tax evidence quality, source freshness, and Control Plane healing all follow the same instinct. **Do not hide disagreement merely because dashboards prefer smooth surfaces.**
+That choice shapes the architecture:
 
-## Why local-first is part of the design
-
-The data is personal, sensitive, and small enough to process comfortably on one machine. That makes local-first an unusually good fit:
+- SQLite is practical for durable operational history;
+- DuckDB is excellent for local analytical workloads;
+- Polars provides high-performance transformations without requiring a remote compute platform;
+- Power BI can consume the local analytical layer;
+- CLI and Desktop surfaces can operate the same engine without duplicating business logic.
 
 ```mermaid
 flowchart LR
-    E["Private financial evidence"] --> L["Local processing"]
-    L --> S["Local operational state"]
-    L --> W["Local analytical warehouse"]
-    W --> BI["Power BI / local analysis"]
-    S --> R["Replay / recovery"]
+    U["Local source files"] --> APP["Personal Finance ETL"]
+    APP --> SQL["SQLite\noperational history"]
+    APP --> DDB["DuckDB\nanalytical state"]
+    DDB --> BI["Power BI"]
+    APP --> CLI["CLI"]
+    APP --> GUI["Desktop"]
 ```
 
-Local-first does not mean architecture-free. SQLite still needs transactional ownership. DuckDB still needs clear warehouse contracts. Parallel workers still need failure semantics. Financial calculations still need explicit grain and provenance.
+No remote service is required to decide what my own cost basis was. That feels like a reasonable baseline. 😄
 
-It simply means those problems are solved without shipping the financial universe to somebody else's cloud because distributed infrastructure looks impressive in a diagram.
+## Finance forced the engineering to grow up
 
-## The system that emerged
+The project became more sophisticated because the financial questions became more demanding.
 
-Over time the project accumulated four responsibilities:
+### “What do I own?”
 
-| Responsibility | What it answers |
-| --- | --- |
-| **Preserve evidence** | What did the source actually say? |
-| **Reconstruct financial state** | What holdings, lots, balances and values follow from that evidence? |
-| **Support decisions** | What do performance, tax, wealth and FIRE analytics say? |
-| **Preserve provenance** | Which run, artifact, rule and event produced the answer? |
+Requires normalized investments and current valuations.
 
-These responsibilities form a loop rather than a pipeline with a dead end.
+### “What did I actually earn?”
+
+Requires cash-flow-aware return measures rather than price change alone.
+
+### “Which acquisition lot did this sale consume?”
+
+Requires deterministic FIFO state.
+
+### “Why does reconstructed quantity differ from the broker?”
+
+Requires reconciliation events and provenance.
+
+### “What happened in INR after a USD investment gained locally but FX moved against me?”
+
+Requires separate local-currency and reporting-currency semantics.
+
+### “Am I on track for financial independence?”
+
+Requires current wealth state, spending policy, future-return assumptions, and stochastic modeling.
+
+Each new financial question exposed an architectural requirement.
 
 ```mermaid
 flowchart LR
-    E["Preserve evidence"] --> R["Reconstruct state"]
-    R --> D["Support decisions"]
-    D --> P["Preserve provenance"]
-    P --> E
+    Q["Financial question"] --> S["Required financial semantics"]
+    S --> C["Data contract"]
+    C --> A["Architecture"]
+    A --> E["Engineering controls"]
 ```
 
-## What this Wiki is going to teach
+## Why the system separates history from current state
 
-The repository README shows the system quickly. `/docs` specifies it in implementation-level detail. This Wiki sits between them.
+A recurring theme in the project is that **current truth and historical truth are different products**.
 
-The journey starts with architecture, then follows evidence through the pipeline, then separates operational truth from analytical truth. Only after those foundations are clear does it enter the financial engines: canonical semantics, investment reconstruction, household wealth, Tax, and FIRE. The final chapters explain the warehouse, reliability model, engineering trade-offs, configuration, day-to-day operation, and the project journey.
+DuckDB is optimized for the analytical state I want to query now.
 
-That order is deliberate. FIFO makes more sense after identity. FIRE makes more sense after wealth. Recovery makes more sense after the transaction boundary. Architecture is easier when the problems it solves are visible.
+The SQLite Control Plane remembers operational history:
 
-> The project became sophisticated gradually. The Wiki does not require the reader to experience that sophistication in the same chaotic order. 😄
+- which run happened;
+- which artifacts were discovered;
+- what changed;
+- which provider request failed;
+- which simulation ran;
+- how synchronization behaved;
+- whether recovery was required.
 
-## Go deeper
+That distinction is important enough to deserve its own chapter later.
 
-- [Project story](../docs/about/project.md)
-- [System architecture](../docs/architecture/system-architecture.md)
-- [Financial model](../docs/finance/financial-model.md)
+## Why the project is intentionally opinionated
 
-## Continue
+The system prefers:
 
-**Next:** [02 · Architecture Tour](02-Architecture-Tour) →
+- explicit grains;
+- deterministic identity;
+- typed boundaries;
+- fail-closed behavior for important evidence gaps;
+- financial rules separated from infrastructure settings;
+- reconstruction that preserves uncertainty instead of hiding it;
+- documentation that explains *why* the code is shaped this way.
+
+Those choices create more ceremony than a quick script.
+
+They also mean that when a number looks wrong six months later, there is usually somewhere sensible to investigate.
+
+That trade is worth it.
+
+## The first mental model
+
+Everything that follows in this Wiki can be read through one sentence:
+
+> **The system turns imperfect evidence into increasingly useful financial state without pretending the evidence was cleaner than it really was.**
+
+The next question is obvious: if that is the goal, **what architecture keeps all those responsibilities from collapsing into one giant pipeline file?**
+
+[[Next: Architecture Tour →|02-Architecture-Tour]]
