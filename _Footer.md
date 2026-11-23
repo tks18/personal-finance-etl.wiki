@@ -1,1 +1,0 @@
-**Personal Finance ETL** · Local-first financial engineering · [[🏠 Wiki Home|Home]] · [Repository](https://github.com/tks18/personal-finance-etl) · [Canonical Docs](https://github.com/tks18/personal-finance-etl/blob/master/docs/README.md)
